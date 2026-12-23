@@ -1665,7 +1665,6 @@ private lemma revM_convM (μ ν : Measure ℝ) [IsFiniteMeasure μ] [IsFiniteMea
   have : IsFiniteMeasure (revM μ) := by unfold revM; infer_instance
   have : IsFiniteMeasure (revM ν) := by unfold revM; infer_instance
   have hprod : (revM μ).prod (revM ν) = Measure.map (Prod.map (Neg.neg : ℝ → ℝ) (Neg.neg : ℝ → ℝ)) (μ.prod ν) := by
-    symm
     refine Measure.prod_eq (μ := revM μ) (ν := revM ν) fun s t hs ht => ?_
     rw [Measure.map_apply (measurable_neg.prodMap measurable_neg) (hs.prod ht)]
     have hpre : Prod.map (Neg.neg : ℝ → ℝ) (Neg.neg : ℝ → ℝ) ⁻¹' (s ×ˢ t) =
@@ -1899,7 +1898,7 @@ private lemma binary_centered_props {F G : StieltjesFunction ℝ} {r_ν : ℝ}
       have hc : (convM Ft.measure Gt.measure) (Set.Iic x)ᶜ = 0 :=
         measure_mono_null (fun t ht => lt_of_le_of_lt hx (not_le.mp ht)) hIoi
       have hpart : (convM Ft.measure Gt.measure) (Set.Iic x) = 1 := by
-        have := measure_add_measure_compl (μ := convM Ft.measure Gt.measure) measurableSet_Iic
+        have := measure_add_measure_compl (μ := convM Ft.measure Gt.measure) (s := Set.Iic x) measurableSet_Iic
         rw [hc, add_zero, htot] at this; exact this
       rw [hpart]; simp
     have hHf : ∀ k : ℤ, k ≠ 0 → fourierM H.measure k = 0 := fun k hk => by
@@ -2063,7 +2062,7 @@ private lemma binary_centered_symm {F G : StieltjesFunction ℝ} {r_ν : ℝ}
       have hc : (convM (revM Ft.measure) Gt.measure) (Set.Iic x)ᶜ = 0 :=
         measure_mono_null (fun t ht => lt_of_le_of_lt hx (not_le.mp ht)) hIoi
       have hpart : (convM (revM Ft.measure) Gt.measure) (Set.Iic x) = 1 := by
-        have := measure_add_measure_compl (μ := convM (revM Ft.measure) Gt.measure) measurableSet_Iic
+        have := measure_add_measure_compl (μ := convM (revM Ft.measure) Gt.measure) (s := Set.Iic x) measurableSet_Iic
         rw [hc, add_zero, htot] at this; exact this
       rw [hpart]; simp
     have hHf : ∀ k : ℤ, k ≠ 0 → fourierM H.measure k = 0 := fun k hk => by
@@ -2396,11 +2395,14 @@ private lemma binary_Gt_one_ne_and_two_or_three_zero {F G : StieltjesFunction �
       have hi1 : Integrable (fun x => (1 / 4 : ℝ) * Real.cos (2 * Real.pi * 1 * x)) Ft.measure := (hi 1).const_mul _
       have hi32 : Integrable (fun x => (1 / 4 : ℝ) * Real.cos (2 * Real.pi * 3 * x) -
           (1 / (2 * Real.sqrt 2)) * Real.cos (2 * Real.pi * 2 * x)) Ft.measure := hi3.sub hi2
+      have hc3 : ∫ x, Real.cos (2 * Real.pi * 3 * x) ∂Ft.measure = 0 := by
+        simpa only [Nat.cast_ofNat] using hcos_int 3 (by simp)
+      have hc2 : ∫ x, Real.cos (2 * Real.pi * 2 * x) ∂Ft.measure = 0 := by
+        simpa only [Nat.cast_ofNat] using hcos_int 2 (by simp)
+      have hc1 : ∫ x, Real.cos (2 * Real.pi * 1 * x) ∂Ft.measure = 0 := by
+        simpa only [Nat.cast_one] using hcos_int 1 (by simp)
       rw [integral_add hi32 hi1, integral_sub hi3 hi2,
-          integral_const_mul, integral_const_mul, integral_const_mul,
-          show (3 : ℝ) = ((3 : ℕ) : ℝ) by norm_num, hcos_int 3 (by simp),
-          show (2 : ℝ) = ((2 : ℕ) : ℝ) by norm_num, hcos_int 2 (by simp),
-          show (1 : ℝ) = ((1 : ℕ) : ℝ) by norm_num, hcos_int 1 (by simp)]
+          integral_const_mul, integral_const_mul, integral_const_mul, hc3, hc2, hc1]
       ring
     have hP_nn : ∀ x ∈ Set.Icc (-a) a, 0 ≤ P x := by
       intro x hx
@@ -2585,9 +2587,9 @@ private lemma binary_Gt_two_zero {F G : StieltjesFunction ℝ} {r_ν κ : ℝ}
         have hs2 : 0 < Real.sin (Real.pi / 4) := Real.sin_pos_of_pos_of_lt_pi (by positivity) (by nlinarith [Real.pi_pos])
         positivity
       have htail_pos : 0 < (Ft.measure (Set.Ioc (1 / 4 : ℝ) a)).toReal := by
-        rw [StieltjesFunction.measure_Ioc, hFt1 a (le_refl a),
-            ENNReal.toReal_ofReal (by linarith [hF_lt (1 / 4 + a) (by dsimp [a]; linarith)])]
-        linarith [hF_lt (1 / 4 + a) (by dsimp [a]; linarith)]
+        rw [StieltjesFunction.measure_Ioc, hFt1 a (le_refl a)]
+        have hlt1 : Ft (1 / 4 : ℝ) < 1 := hF_lt (1 / 4 + a) (by dsimp [a]; linarith)
+        rw [ENNReal.toReal_ofReal (by linarith)]; linarith
       have hge_tail : (2 * Real.sin (3 * Real.pi * a) * Real.sin (Real.pi / 4)) *
           (Ft.measure (Set.Ioc (1 / 4 : ℝ) a)).toReal ≤
           ∫ x, (Real.cos (2 * Real.pi * x) - Real.cos (4 * Real.pi * x)) ∂Ft.measure := by
@@ -2610,7 +2612,7 @@ private lemma binary_Gt_two_zero {F G : StieltjesFunction ℝ} {r_ν κ : ℝ}
                 exact Real.sin_le_sin_of_le_of_le_pi_div_two (by nlinarith [Real.pi_pos])
                   (by nlinarith [hx.1, Real.pi_pos]) (by nlinarith [hx.2, Real.pi_pos])
               have hs2 : Real.sin (Real.pi / 4) ≤ Real.sin (Real.pi * x) :=
-                Real.sin_le_sin_of_le_of_le_pi_div_two (by positivity)
+                Real.sin_le_sin_of_le_of_le_pi_div_two (by nlinarith [Real.pi_pos])
                   (by nlinarith [hx.2, Real.pi_pos]) (by nlinarith [hx.1, Real.pi_pos])
               have hpos1 : 0 ≤ Real.sin (3 * Real.pi * a) :=
                 le_of_lt (Real.sin_pos_of_pos_of_lt_pi (by positivity) (by nlinarith [Real.pi_pos]))
@@ -2810,11 +2812,14 @@ private lemma binary_Gt_two_zero {F G : StieltjesFunction ℝ} {r_ν κ : ℝ}
           · exact Or.inl ⟨h1, h2⟩
       exact measure_mono_null hunion (measure_union_null hopen hpts)
     have hlam1_zero : lam1 (Set.Ico (-2 * b) (-1 / 6 : ℝ)) = 0 := by
+      have hsin_pos_int : Integrable (fun x => Real.sin (6 * Real.pi * x)) lam1 :=
+        Integrable.of_bound (by fun_prop : Continuous _).aestronglyMeasurable 1
+          (Eventually.of_forall fun x => by rw [Real.norm_eq_abs]; exact Real.abs_sin_le_one _)
       have hae := (integral_eq_zero_iff_of_nonneg_ae (ae_restrict_of_forall_mem measurableSet_Ico fun x hx => by
         show (0 : ℝ) ≤ Real.sin (6 * Real.pi * x)
         rw [← Real.sin_add_two_pi (6 * Real.pi * x)]
         exact Real.sin_nonneg_of_nonneg_of_le_pi (by nlinarith [hx.1, hb_le_sixth, Real.pi_pos]) (by nlinarith [hx.2, Real.pi_pos]))
-        (by simpa using (hsin_integrable lam1).integrableOn.neg)).mp ht2_0
+        hsin_pos_int.integrableOn).mp ht2_0
       have hopen : lam1 (Set.Ioo (-2 * b) (-1 / 6 : ℝ)) = 0 := by
         have hae' : ∀ᵐ x ∂lam1.restrict (Set.Ico (-2 * b) (-1 / 6 : ℝ)), Real.sin (6 * Real.pi * x) = 0 :=
           hae.mono fun x hx => by simpa using hx
@@ -2874,6 +2879,7 @@ private lemma binary_Gt_two_zero {F G : StieltjesFunction ℝ} {r_ν κ : ℝ}
           have hrew : -(2 * Real.pi * Complex.I * (k : ℂ) * (x : ℂ)) =
               ((-(2 * Real.pi * (k : ℝ) * x) : ℝ) : ℂ) * Complex.I := by push_cast; ring
           rw [hrew, Complex.exp_ofReal_mul_I_re, Real.cos_neg]
+        simp only [Complex.ofReal_intCast, Complex.zero_re] at h
         rw [hre_eq] at h; exact h
       rcases eq_or_ne k 0 with rfl | hk0
       · exact dvd_zero 3
@@ -2895,8 +2901,8 @@ private lemma binary_Gt_two_zero {F G : StieltjesFunction ℝ} {r_ν κ : ℝ}
         rw [hsin_pi, hsin_neg] at hre0
         have hne : (2 * Real.pi * (k : ℝ)) ≠ 0 := mul_ne_zero (by positivity) (Int.cast_ne_zero.mpr hk0)
         have hsin0 : Real.sin ((k : ℝ) * (Real.pi / 3)) = 0 := by
-          have : Real.sin ((k : ℝ) * (Real.pi / 3)) / (2 * Real.pi * (k : ℝ)) = 0 := by linarith
-          exact (div_eq_zero_iff.mp this).resolve_right hne
+          rw [zero_div, zero_sub, neg_div, neg_neg] at hre0
+          exact (div_eq_zero_iff.mp hre0).resolve_right hne
         rw [Real.sin_eq_zero_iff] at hsin0
         obtain ⟨m, hm⟩ := hsin0
         have hm_eq : (k : ℝ) = 3 * (m : ℝ) := by nlinarith [Real.pi_pos, hm]
@@ -3979,7 +3985,7 @@ private lemma convM_eq_vol_unit_strict {F G : StieltjesFunction ℝ} {α : ℝ}
             Set.preimage_univ, ← Set.univ_prod_univ, Measure.prod_prod, hF_u, hG_u]; simp
       have hc : (convM F.measure G.measure) (Set.Iic x)ᶜ = 0 :=
         measure_mono_null (fun t ht => lt_of_le_of_lt hx (not_le.mp ht)) hconv_Ioi
-      have hpart := measure_add_measure_compl (μ := convM F.measure G.measure) measurableSet_Iic
+      have hpart := measure_add_measure_compl (μ := convM F.measure G.measure) (s := Set.Iic x) measurableSet_Iic
       rw [hc, add_zero, htot] at hpart; rw [hpart]; simp
     let Hs := shiftStieltjes H (1 / 2)
     have hHs0 : ∀ x < -1 / 2, Hs x = 0 := fun x hx => hH0 (x + 1 / 2) (by linarith)
@@ -4147,7 +4153,8 @@ private lemma empirical_fourier_conv_limit {X Y : Set ℕ} {L : ℤ} {n₀ N_κ 
     (ξ : ℝ) :
     fourierM F.measure ξ * fourierM G.measure ξ =
       ∫ t in (0 : ℝ)..(1 : ℝ), Complex.exp (-(2 * Real.pi * Complex.I * (ξ : ℂ) * (t : ℂ))) := by
-  classical
+  letI := Classical.decPred (· ∈ X)
+  letI := Classical.decPred (· ∈ Y)
   let e : ℝ → ℂ := fun t => Complex.exp (-(2 * Real.pi * Complex.I * (ξ : ℂ) * (t : ℂ)))
   have hF_lim : Tendsto (fun n => (1 / (count X (Mseq (ψ n)) : ℂ)) *
       ∑ a ∈ (Finset.range (Mseq (ψ n) + 1)).filter (· ∈ X), e ((a : ℝ) / (Mseq (ψ n) : ℝ)))
@@ -4373,12 +4380,12 @@ private lemma empirical_fourier_conv_limit {X Y : Set ℕ} {L : ℤ} {n₀ N_κ 
         _ = (M : ℝ) * (2 * Real.pi * |ξ| / (M : ℝ) ^ 2) := by simp
         _ = 2 * Real.pi * |ξ| / (M : ℝ) := by field_simp [ne_of_gt hMpos]
     have hML : ((count X M : ℂ) * (count Y M : ℂ)) = (M : ℂ) + (L : ℂ) := by
-      have := hM_L (ψ n)
-      have h1 : ((count X M * count Y M : ℕ) : ℂ) - (M : ℂ) = (L : ℂ) := by exact_mod_cast this
-      push_cast at h1; linear_combination h1
+      have h1 : ((count X M : ℂ) * (count Y M : ℂ)) - (M : ℂ) = (L : ℂ) := by exact_mod_cast hM_L (ψ n)
+      linear_combination h1
     have hML_pos : (M : ℝ) / 2 ≤ (M : ℝ) + (L : ℝ) := by
       have hL_ge : -(Int.natAbs L : ℝ) ≤ (L : ℝ) := by
-        have := neg_abs_le L; rw [Int.abs_eq_natAbs] at this; exact_mod_cast this
+        have h1 : -|(L : ℝ)| ≤ (L : ℝ) := neg_abs_le (L : ℝ)
+        rwa [← Int.cast_abs, Int.abs_eq_natAbs, Int.cast_natCast] at h1
       have : (2 * Int.natAbs L + 10 : ℝ) ≤ (M : ℝ) := by exact_mod_cast le_trans (le_max_left _ _) hMbig
       linarith
     have hML_ne : ((M : ℂ) + (L : ℂ)) ≠ 0 := by
@@ -4393,7 +4400,7 @@ private lemma empirical_fourier_conv_limit {X Y : Set ℕ} {L : ℤ} {n₀ N_κ 
     have hlhs_rew : ((1 / (count X M : ℂ)) * ∑ a ∈ SX, e ((a : ℝ) / (M : ℝ))) *
         ((1 / (count Y M : ℂ)) * ∑ b ∈ SY, e ((b : ℝ) / (M : ℝ))) =
         (1 / ((M : ℂ) + (L : ℂ))) * S_prod := by
-      rw [← hML]; ring
+      dsimp only [S_prod]; rw [← hML]; ring
     rw [dist_eq_norm, hlhs_rew]
     have hsplit3 : (1 / ((M : ℂ) + (L : ℂ))) * S_prod - ∫ t in (0 : ℝ)..(1 : ℝ), e t =
         (1 / ((M : ℂ) + (L : ℂ))) * (S_prod - S_M) +
@@ -4406,8 +4413,10 @@ private lemma empirical_fourier_conv_limit {X Y : Set ℕ} {L : ℤ} {n₀ N_κ 
     have ht1 : ‖(1 / ((M : ℂ) + (L : ℂ))) * (S_prod - S_M)‖ ≤ 2 * ((E_sum + C_const + 1 : ℕ) : ℝ) / (M : ℝ) := by
       rw [norm_mul, norm_div, norm_one, hnorm_ML, one_div, inv_mul_eq_div]
       calc ‖S_prod - S_M‖ / ((M : ℝ) + (L : ℝ))
-          ≤ ((E_sum + C_const + 1 : ℕ) : ℝ) / ((M : ℝ) / 2) := by
-            exact div_le_div₀ (by positivity) hdiff_sum (by positivity) hML_pos
+          ≤ ((E_sum + C_const + 1 : ℕ) : ℝ) / ((M : ℝ) + (L : ℝ)) :=
+            div_le_div_of_nonneg_right hdiff_sum (by linarith)
+        _ ≤ ((E_sum + C_const + 1 : ℕ) : ℝ) / ((M : ℝ) / 2) :=
+            div_le_div_of_nonneg_left (by positivity) (by positivity) hML_pos
         _ = 2 * ((E_sum + C_const + 1 : ℕ) : ℝ) / (M : ℝ) := by ring
     have ht2 : ‖(1 / ((M : ℂ) + (L : ℂ)) - 1 / (M : ℂ)) * S_M‖ ≤ 2 * (Int.natAbs L : ℝ) / (M : ℝ) := by
       have hsub : 1 / ((M : ℂ) + (L : ℂ)) - 1 / (M : ℂ) = -(L : ℂ) / (((M : ℂ) + (L : ℂ)) * (M : ℂ)) := by
@@ -4513,8 +4522,8 @@ private lemma exact_endpoint_contra {X Y : Set ℕ} {L : ℤ} {n₀ N_κ C_const
         have h1 : ((count X M * count Y M : ℕ) : ℝ) - (M : ℝ) = (L : ℝ) := by exact_mod_cast this
         push_cast at h1; linarith
       have hL_le : (L : ℝ) ≤ (Int.natAbs L : ℝ) := by
-        have h1 : L ≤ (Int.natAbs L : ℤ) := Int.le_natAbs
-        exact_mod_cast h1
+        have h1 : (L : ℝ) ≤ |(L : ℝ)| := le_abs_self (L : ℝ)
+        rwa [← Int.cast_abs, Int.abs_eq_natAbs, Int.cast_natCast] at h1
       have hK1 : 4 * ((C_const + 1 : ℕ) : ℝ) < δ * (K : ℝ) := by
         linarith [(div_lt_iff₀ hδ).mp (lt_of_le_of_lt (le_max_left _ _) hK)]
       have hK2 : 4 * ((Int.natAbs L + n₀ + 1 : ℕ) : ℝ) < δ * (K : ℝ) := by
