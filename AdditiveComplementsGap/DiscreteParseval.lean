@@ -106,7 +106,7 @@ lemma dvd_of_pow_eq_pow_mul {Q F FK : ℤ[X]} (hQ0 : Q.coeff 0 = 1)
           Multiset.le_iff_count.mpr fun q => by
             by_cases hqp : q = p
             · subst hqp; simp
-            · simp [hqp]
+            · rw [Multiset.count_replicate, if_neg (Ne.symm hqp)]; exact Nat.zero_le _
         have hprod := Multiset.prod_dvd_prod_of_le hsub
         rw [Multiset.prod_replicate] at hprod
         exact hprod.trans hass.dvd
@@ -139,7 +139,7 @@ lemma dvd_of_pow_eq_pow_mul {Q F FK : ℤ[X]} (hQ0 : Q.coeff 0 = 1)
     have h1 : cF + 1 ≤ cQ := by omega
     have h2 : m * (cF + 1) ≤ m * cQ := Nat.mul_le_mul_left m h1
     have h3 : (m - 1) * cQ + cQ = m * cQ := by
-      rw [← Nat.succ_mul, Nat.sub_add_cancel (by omega : 1 ≤ m)]
+      rw [← Nat.add_one_mul, Nat.sub_add_cancel (by omega : 1 ≤ m)]
     have h4 : m * (cF + 1) = m * cF + m := Nat.mul_succ m cF
     omega
   · rw [Multiset.count_eq_zero.mpr hp]

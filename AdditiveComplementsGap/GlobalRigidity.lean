@@ -14,12 +14,12 @@ Conjecture 1.3 and the Section 5.1 Remark of van Doorn–Liu–Tang (`arXiv:2610
    `0 ∈ A ∩ B` with `upperRatio A B < 8/5`:
    * `minExcess A B = 1`,
    * `∀ n, rep A B n ≤ 1` (every nonnegative integer has at most one representation),
-   * Beyond an effective threshold `N_* ≥ n₀`, every level `N ≥ N_*` attaining
+   * Beyond an effective threshold `Nstar ≥ n₀`, every level `N ≥ Nstar` attaining
      `A(N) B(N) - N = 1` exhibits exact polynomial rigidity `F_N = X^{N+1} Q` and
      exact alternating doubling at `N' = 2N + 1` (swapping Type B-double and
      Type A-double while preserving excess `1`).
 2. `global_structural_rigidity_normalized`: Iterating alternating doubling from any
-   minimal-excess level `N₀ ≥ N_*` sets `M = N₀ + 1`, `C₀ = A ∩ [0, M)`, `D₀ = B ∩ [0, M)`,
+   minimal-excess level `N₀ ≥ Nstar` sets `M = N₀ + 1`, `C₀ = A ∩ [0, M)`, `D₀ = B ∩ [0, M)`,
    forces `IsModFactorization M C₀ D₀` (`C₀ ⊕ D₀ ≡ ℤ/Mℤ`), and yields (up to swap)
    `A = C₀ + 2M·E_bin`, `B = D₀ + M·E_bin`, and `upperRatio A B = 3/2`.
 3. `main_theorem`: Removes the normalization `0 ∈ A ∩ B` via Step 0 shift normalization
@@ -132,14 +132,14 @@ private lemma one_mem_Ebin : 1 ∈ Ebin := by
     rw [Nat.div_eq_of_lt h4]
     norm_num
 
-/-! ### Step 4–5a: Local Polynomial & Doubling Rigidity Beyond `N_*` -/
+/-! ### Step 4–5a: Local Polynomial & Doubling Rigidity Beyond `Nstar` -/
 
 /-- **Combined Step 4 Local Rigidity (`rigidity_at_large_level`):**
 Let `0 ∈ A ∩ B` be normalized almost perfect additive complements with `upperRatio A B < 8/5`.
 Then:
 1. `minExcess A B = 1`,
 2. `∀ n, rep A B n ≤ 1`,
-3. There exists `N_*` such that for every `N ≥ N_*` with `(count A N * count B N : ℤ) - N = 1`,
+3. There exists `Nstar` such that for every `N ≥ Nstar` with `(count A N * count B N : ℤ) - N = 1`,
    one of two mutually exclusive alternating doubling regimes holds:
    * **Type B-double** (`maxBelow B N ≤ N / 2`):
      - `∀ a ≤ 2 * N + 1, a ∈ A ↔ a ≤ N ∧ a ∈ A`,
@@ -155,7 +155,7 @@ theorem rigidity_at_large_level {A B : Set ℕ} (h : IsAlmostPerfect A B)
     (h0A : 0 ∈ A) (h0B : 0 ∈ B) (hΛ : upperRatio A B < 8 / 5) :
     minExcess A B = 1 ∧
     (∀ n : ℕ, rep A B n ≤ 1) ∧
-    ∃ N_* : ℕ, ∀ N ≥ N_*,
+    ∃ Nstar : ℕ, ∀ N ≥ Nstar,
       (count A N * count B N : ℤ) - N = 1 →
       (maxBelow B N ≤ N / 2 ∨ maxBelow A N ≤ N / 2) ∧
       (maxBelow B N ≤ N / 2 →
@@ -282,11 +282,11 @@ theorem rigidity_at_large_level {A B : Set ℕ} (h : IsAlmostPerfect A B)
   let ε_fin : ℝ := min (min (1 / 30 : ℝ) (η / 24)) (min ε_KA ε_KB)
   have hε_fin_pos : 0 < ε_fin := lt_min (lt_min (by norm_num) (by linarith)) (lt_min hε_KA hε_KB)
   obtain ⟨N_asym, hN_asym⟩ := exact_endpoint_asymptotics h h0A h0B hΛ ε_fin hε_fin_pos
-  let N_* : ℕ := max (max (max NcA NcB) (max N3A N3B))
+  let Nstar : ℕ := max (max (max NcA NcB) (max N3A N3B))
     (max (max (max N_KA N_KB) (max N_asym N_lb)) (max n₀ 200))
-  -- Core one-sided Step 4 lemma for (X, Y) ∈ {(A, B), (B, A)} at any N ≥ N_* with excess L and maxBelow Y N ≤ N/2
+  -- Core one-sided Step 4 lemma for (X, Y) ∈ {(A, B), (B, A)} at any N ≥ Nstar with excess L and maxBelow Y N ≤ N/2
   have hone_side : ∀ (X Y : Set ℕ), ((X = A ∧ Y = B) ∨ (X = B ∧ Y = A)) →
-      ∀ N ≥ N_*,
+      ∀ N ≥ Nstar,
         (count X N * count Y N : ℤ) - N = L →
         maxBelow Y N ≤ N / 2 →
         L = 1 ∧
@@ -531,8 +531,8 @@ theorem rigidity_at_large_level {A B : Set ℕ} (h : IsAlmostPerfect A B)
         exact le_of_lt (by exact_mod_cast this)
       omega
     exact ⟨hL1, hrep_le1, hX_dbl, hY_dbl, hΔ_2N1, hX_half_next⟩
-  -- Pick ONE witness Nw ≥ N_* with excess L to establish L = 1 and ∀ n, rep A B n ≤ 1 globally!
-  obtain ⟨Nw, hNw_ge, hNw_Δ⟩ := hL_io N_*
+  -- Pick ONE witness Nw ≥ Nstar with excess L to establish L = 1 and ∀ n, rep A B n ≤ 1 globally!
+  obtain ⟨Nw, hNw_ge, hNw_Δ⟩ := hL_io Nstar
   have hNw_NcA : NcA ≤ Nw := le_trans (le_trans (le_max_left _ _) (le_trans (le_max_left _ _) (le_max_left _ _))) hNw_ge
   have hNw_n0 : n₀ ≤ Nw := le_trans (le_trans (le_max_left _ _) (le_trans (le_max_right _ _) (le_max_right _ _))) hNw_ge
   have hNw_abs : |(count A Nw * count B Nw : ℤ) - Nw| ≤ (Int.natAbs L : ℤ) := by
@@ -547,7 +547,7 @@ theorem rigidity_at_large_level {A B : Set ℕ} (h : IsAlmostPerfect A B)
       exact ⟨h1.1, h1.2.1⟩
     · have h1 := hone_side B A (Or.inr ⟨rfl, rfl⟩) Nw hNw_ge (by simpa [mul_comm] using hNw_Δ) hA_half
       exact ⟨h1.1, fun n => by rw [rep_comm]; exact h1.2.1 n⟩
-  refine ⟨by rw [hL_eq, hL1], hrep_all, N_*, fun N hN hΔ => ?_⟩
+  refine ⟨by rw [hL_eq, hL1], hrep_all, Nstar, fun N hN hΔ => ?_⟩
   have hΔ_L : (count A N * count B N : ℤ) - N = L := by omega
   have hN_NcA : NcA ≤ N := le_trans (le_trans (le_max_left _ _) (le_trans (le_max_left _ _) (le_max_left _ _))) hN
   have hN_n0 : n₀ ≤ N := le_trans (le_trans (le_max_left _ _) (le_trans (le_max_right _ _) (le_max_right _ _))) hN
@@ -579,17 +579,17 @@ theorem global_structural_rigidity_normalized {A B : Set ℕ} (h : IsAlmostPerfe
        (B = modBinaryA 0 M C₀ ∧ A = modBinaryB 0 M D₀))) ∧
     upperRatio A B = 3 / 2 := by
   classical
-  obtain ⟨hmin1, hrep1, N_*, hrig⟩ := rigidity_at_large_level h h0A h0B hΛ
+  obtain ⟨hmin1, hrep1, Nstar, hrig⟩ := rigidity_at_large_level h h0A h0B hΛ
   obtain ⟨L, _, hL_io, hL_eq⟩ := exists_minExcess_spec h
   have hL1 : L = 1 := hL_eq.symm.trans hmin1
-  obtain ⟨N₀, hN₀_ge, hN₀_Δ⟩ := hL_io N_*
+  obtain ⟨N₀, hN₀_ge, hN₀_Δ⟩ := hL_io Nstar
   rw [hL1] at hN₀_Δ
   have hside0 := (hrig N₀ hN₀_ge hN₀_Δ).1
   -- Helper proving the Type B-double case directly for a pair (X, Y)
   have hfrom_Bdouble : ∀ (X Y : Set ℕ),
       0 ∈ X → 0 ∈ Y →
       (∀ n, rep X Y n ≤ 1) →
-      (∀ N ≥ N_*, (count X N * count Y N : ℤ) - N = 1 →
+      (∀ N ≥ Nstar, (count X N * count Y N : ℤ) - N = 1 →
         (maxBelow Y N ≤ N / 2 →
           (∀ a ≤ 2 * N + 1, a ∈ X ↔ a ≤ N ∧ a ∈ X) ∧
           (∀ b ≤ 2 * N + 1, b ∈ Y ↔ (b ≤ N ∧ b ∈ Y) ∨ (N + 1 ≤ b ∧ b - (N + 1) ∈ Y)) ∧
@@ -612,7 +612,7 @@ theorem global_structural_rigidity_normalized {A B : Set ℕ} (h : IsAlmostPerfe
     -- Induction on r : ℕ at level N_r = 4^r * M - 1!
     have hind : ∀ r : ℕ,
         let Nr := 4 ^ r * M - 1
-        N_* ≤ Nr ∧
+        Nstar ≤ Nr ∧
         (count X Nr * count Y Nr : ℤ) - Nr = 1 ∧
         maxBelow Y Nr ≤ Nr / 2 ∧
         (∀ a ≤ Nr, a ∈ X ↔ ∃ c ∈ C₀, ∃ e ∈ Ebin, e < 4 ^ r ∧ a = c + 2 * M * e) ∧
@@ -652,7 +652,7 @@ theorem global_structural_rigidity_normalized {A B : Set ℕ} (h : IsAlmostPerfe
         have hNr'_eq : Nr' = 2 * 4 ^ r * M - 1 := by dsimp [Nr']; omega
         have hNr'_1 : Nr' + 1 = 2 * 4 ^ r * M := by omega
         -- Step 2 (Type A-double): Nr' → N_{r+1} = 2 * Nr' + 1 = 4^(r+1) * M - 1
-        have hNr'_ge : N_* ≤ Nr' := by dsimp [Nr']; omega
+        have hNr'_ge : Nstar ≤ Nr' := by dsimp [Nr']; omega
         obtain ⟨hY2, hX2, hΔ2, hY2_half⟩ := (hrigXY Nr' hNr'_ge hΔ1).2 hX1_half
         have hNsucc_eq : 2 * Nr' + 1 = 4 ^ (r + 1) * M - 1 := by
           rw [pow_succ]; omega

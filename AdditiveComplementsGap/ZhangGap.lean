@@ -44,6 +44,9 @@ lemma conv_comm (u v : ℕ → ℤ) (n : ℕ) : conv u v n = conv v u n := by
     have : n - (n - j) = j := by omega
     rw [this, mul_comm]
 
+lemma conv_comm_fun (u v : ℕ → ℤ) : conv u v = conv v u :=
+  funext (conv_comm u v)
+
 lemma conv_assoc (u v w : ℕ → ℤ) (n : ℕ) :
     conv (conv u v) w n = conv u (conv v w) n := by
   unfold conv
@@ -52,9 +55,11 @@ lemma conv_assoc (u v w : ℕ → ℤ) (n : ℕ) :
   refine Finset.sum_bij (fun p _ => ⟨p.2, p.1 - p.2⟩) ?_ ?_ ?_ ?_
   · intro ⟨i, j⟩ hp
     simp only [Finset.mem_sigma, Finset.mem_range] at hp ⊢
+    dsimp only at hp ⊢
     omega
   · intro ⟨i₁, j₁⟩ h₁ ⟨i₂, j₂⟩ h₂ h
     simp only [Finset.mem_sigma, Finset.mem_range] at h₁ h₂
+    dsimp only at h₁ h₂
     have hfst : j₁ = j₂ := congrArg Sigma.fst h
     subst hfst
     have hsnd : i₁ - j₁ = i₂ - j₁ := by
@@ -62,10 +67,13 @@ lemma conv_assoc (u v w : ℕ → ℤ) (n : ℕ) :
     exact Sigma.ext (by omega) (heq_of_eq rfl)
   · intro ⟨a, b⟩ hp
     simp only [Finset.mem_sigma, Finset.mem_range] at hp ⊢
-    refine ⟨⟨a + b, a⟩, ⟨by omega, by omega⟩, ?_⟩
-    exact Sigma.ext rfl (heq_of_eq (by omega))
+    dsimp only at hp ⊢
+    refine ⟨⟨a + b, a⟩, ?_, ?_⟩
+    · dsimp only; exact ⟨by omega, by omega⟩
+    · exact Sigma.ext rfl (heq_of_eq (by dsimp only; omega))
   · intro ⟨i, j⟩ hp
     simp only [Finset.mem_sigma, Finset.mem_range] at hp
+    dsimp only at hp ⊢
     congr 1; congr 1; omega
 
 lemma conv_add_right (u v w : ℕ → ℤ) (n : ℕ) :
@@ -99,11 +107,9 @@ lemma conv_indZ_eq_rep (A B : Set ℕ) (n : ℕ) :
     conv (indZ A) (indZ B) n = (rep A B n : ℤ) := by
   classical
   unfold conv indZ rep
-  rw [Finset.card_eq_sum_ones, Nat.cast_sum]
-  rw [← Finset.sum_filter, ← Finset.sum_filter]
-  refine Finset.sum_congr rfl fun a ha => ?_
-  simp only [Finset.mem_filter, Finset.mem_range] at ha
-  simp [ha.1.2, ha.2]
+  rw [Finset.card_eq_sum_ones, Nat.cast_sum, Finset.filter_filter, Finset.sum_filter]
+  refine Finset.sum_congr rfl fun j _ => ?_
+  split_ifs <;> simp_all
 
 lemma conv_indZ_one (A : Set ℕ) (n : ℕ) :
     conv (indZ A) (fun _ => 1) n = (count A n : ℤ) := by
@@ -119,8 +125,8 @@ def maxBelow (S : Set ℕ) (N : ℕ) : ℕ :=
   letI := Classical.decPred (· ∈ S)
   ((Finset.range (N + 1)).filter (· ∈ S)).sup id
 
+open Classical in
 def minAbove (S : Set ℕ) (N : ℕ) : ℕ :=
-  letI := Classical.decPred (· ∈ S)
   if h : ∃ s ∈ S, N < s then Nat.find h else N + 1
 
 lemma maxBelow_le (S : Set ℕ) (N : ℕ) : maxBelow S N ≤ N := by
@@ -159,14 +165,14 @@ lemma count_maxBelow_eq {S : Set ℕ} {N : ℕ} (h0 : 0 ∈ S) :
 
 lemma minAbove_spec {S : Set ℕ} (hinf : S.Infinite) (N : ℕ) :
     minAbove S N ∈ S ∧ N < minAbove S N ∧ ∀ s ∈ S, N < s → minAbove S N ≤ s := by
-  classical
   have hex : ∃ s ∈ S, N < s := by
     obtain ⟨s, hs, hgt⟩ := hinf.exists_gt N
     exact ⟨s, hs, hgt⟩
-  have heq : minAbove S N = Nat.find hex := dif_pos hex
-  rw [heq]
-  obtain ⟨hm, hlt⟩ := Nat.find_spec hex
-  exact ⟨hm, hlt, fun s hs hgt => Nat.find_min' hex ⟨hs, hgt⟩⟩
+  unfold minAbove
+  split_ifs with h
+  · obtain ⟨hm, hlt⟩ := Nat.find_spec h
+    exact ⟨hm, hlt, fun s hs hgt => Nat.find_min' h ⟨hs, hgt⟩⟩
+  · exact absurd hex h
 
 lemma consecutive_maxBelow_minAbove {S : Set ℕ} (h0 : 0 ∈ S) (hinf : S.Infinite) (N : ℕ) :
     maxBelow S N < minAbove S N ∧
@@ -230,7 +236,7 @@ theorem zhang_gap_propagation {A B : Set ℕ} {n₀ : ℕ} (hn₀ : 1 ≤ n₀)
     intro n hn
     have h1 : conv f D n = conv f h n - conv f (conv ftilde g) n := conv_sub_right f h (conv ftilde g) n
     have h2 : conv f (conv ftilde g) n = conv ftilde (conv f g) n := by
-      rw [← conv_assoc, conv_comm f ftilde, conv_assoc]
+      rw [← conv_assoc, conv_comm_fun f ftilde, conv_assoc]
     have h3 : conv ftilde (conv f g) n = conv ftilde (fun k => h k + δ k) n :=
       conv_congr_le (fun _ _ => rfl) (fun k hk => hfg k (by omega))
     rw [h1, h2, h3, conv_add_right, conv_sub_left]
@@ -310,9 +316,12 @@ theorem zhang_gap_propagation {A B : Set ℕ} {n₀ : ℕ} (hn₀ : 1 ≤ n₀)
           have h2 : x - j + n - x = n - j := by omega
           simp only [ftilde, f, g, indZ, show j ≤ x by omega, ↓reduceIte,
             show x - j ≤ x by omega, h1, h2, true_and]
-          split_ifs <;> norm_num
+          split_ifs <;> simp_all
         · intro j₁ h₁ j₂ h₂ heq
-          have := Finset.mem_range.mp h₁; have := Finset.mem_range.mp h₂; omega
+          dsimp only at heq
+          have := Finset.mem_range.mp (Finset.mem_coe.mp h₁)
+          have := Finset.mem_range.mp (Finset.mem_coe.mp h₂)
+          omega
       · intro a ha
         rcases Finset.mem_image.mp ha with ⟨j, hj, rfl⟩
         exact Finset.mem_range.mpr (by omega)
@@ -327,8 +336,7 @@ theorem zhang_gap_propagation {A B : Set ℕ} {n₀ : ℕ} (hn₀ : 1 ≤ n₀)
     rw [hsum2, ← Finset.sum_filter, Finset.filter_filter]
     refine Finset.sum_congr ?_ (fun _ _ => rfl)
     ext a
-    simp only [Finset.mem_filter, Finset.mem_range]
-    tauto
+    simp only [Finset.mem_filter, Finset.mem_range, and_assoc]
   -- Key property 5: D(n) ≥ 0 whenever n ≥ x + n₀ (by lem_differences!)
   have hD_nonneg : ∀ n ≥ x + n₀, 0 ≤ D n := by
     intro n hn
@@ -452,9 +460,7 @@ theorem zhang_relations {A B : Set ℕ} {n₀ : ℕ} (hn₀ : 1 ≤ n₀)
   have hc_abs : |c| ≤ E := by
     calc |c| ≤ ∑ n ∈ Finset.range n₀, |((rep A B n : ℤ) - 1)| := Finset.abs_sum_le_sum_abs _ _
       _ = E := by
-          dsimp [E]; push_cast
-          refine Finset.sum_congr rfl fun n _ => ?_
-          exact Int.abs_eq_natAbs _
+          dsimp [E]; push_cast; rfl
   -- Step 1: B(y + t) = B(y - 1) since [y, y + x] ⊆ [y - x + n₀, y + x + n₀ - 1]
   have hB_const : count B (y + t) = count B (y - 1) := by
     apply le_antisymm
@@ -576,7 +582,8 @@ theorem zhang_relations {A B : Set ℕ} {n₀ : ℕ} (hn₀ : 1 ≤ n₀)
               have h2 : n - (a - y) = b := by omega
               simp [fy, g, indZ, h1, h2, ha, hb]
           _ ≤ ∑ j ∈ Finset.range (n + 1), fy j * g (n - j) := by
-              apply Finset.single_le_sum (fun j _ => by dsimp [fy, g, indZ]; split_ifs <;> norm_num) hj_mem
+              apply Finset.single_le_sum (f := fun j => fy j * g (n - j))
+                (fun j _ => by dsimp [fy, g, indZ]; split_ifs <;> norm_num) hj_mem
       omega
     have hδy_bound : ∀ n ≤ x, |δy n| ≤ if n < n₀ then 1 else 0 := by
       intro n hn
@@ -586,7 +593,7 @@ theorem zhang_relations {A B : Set ℕ} {n₀ : ℕ} (hn₀ : 1 ≤ n₀)
           unfold conv; apply Finset.sum_nonneg
           intro j _; dsimp [fy, g, indZ]; split_ifs <;> norm_num
         have hle1 : conv fy g n ≤ 1 := by
-          have hr1 := hr (y + n) (by omega)
+          have hr1 : (rep A B (y + n) : ℤ) = 1 := by exact_mod_cast hr (y + n) (by omega)
           rw [← hr1, ← conv_indZ_eq_rep]
           unfold conv
           have hsub : ∑ j ∈ Finset.range (n + 1), fy j * g (n - j) =
@@ -607,7 +614,7 @@ theorem zhang_relations {A B : Set ℕ} {n₀ : ℕ} (hn₀ : 1 ≤ n₀)
     -- Convolution identity: ((fy - f) * h)(t) = (f * δy)(t) - (fy * δ)(t)
     have hident : conv (fun k => fy k - f k) h t = conv f δy t - conv fy δ t := by
       have h1 : conv fy (conv f g) t = conv f (conv fy g) t := by
-        rw [← conv_assoc, conv_comm fy f, conv_assoc]
+        rw [← conv_assoc, conv_comm_fun fy f, conv_assoc]
       have h2 : conv fy (conv f g) t = conv fy (fun k => h k + δ k) t :=
         conv_congr_le (fun _ _ => rfl) (fun k hk => hfg k (by omega))
       have h3 : conv f (conv fy g) t = conv f (fun k => h k + δy k) t :=
@@ -628,7 +635,14 @@ theorem zhang_relations {A B : Set ℕ} {n₀ : ℕ} (hn₀ : 1 ≤ n₀)
         have hpart : (Finset.range (y + t + 1)).filter (· ∈ A) =
             ((Finset.range y).filter (· ∈ A)) ∪ ((Finset.Ico y (y + t + 1)).filter (· ∈ A)) := by
           ext a; simp only [Finset.mem_union, Finset.mem_filter, Finset.mem_range, Finset.mem_Ico]
-          omega
+          constructor
+          · rintro ⟨h1, h2⟩
+            by_cases hy : a < y
+            · exact Or.inl ⟨hy, h2⟩
+            · exact Or.inr ⟨⟨by omega, h1⟩, h2⟩
+          · rintro (⟨h1, h2⟩ | ⟨⟨h1, h2⟩, h3⟩)
+            · exact ⟨by omega, h2⟩
+            · exact ⟨by omega, h3⟩
         have hdisj : Disjoint ((Finset.range y).filter (· ∈ A)) ((Finset.Ico y (y + t + 1)).filter (· ∈ A)) := by
           rw [Finset.disjoint_left]
           intro a ha1 ha2
@@ -641,7 +655,7 @@ theorem zhang_relations {A B : Set ℕ} {n₀ : ℕ} (hn₀ : 1 ≤ n₀)
         rw [hy1]
         have hsum_Ico : ∑ j ∈ Finset.range (t + 1), fy j =
             (((Finset.Ico y (y + t + 1)).filter (· ∈ A)).card : ℤ) := by
-          rw [Finset.card_eq_sum_ones, Nat.cast_sum, ← Finset.sum_filter]
+          rw [Finset.card_eq_sum_ones, Nat.cast_sum, Finset.sum_filter]
           refine Finset.sum_bij (fun j _ => y + j) ?_ ?_ ?_ ?_
           · intro j hj; simp only [Finset.mem_Ico, Finset.mem_range] at hj ⊢; omega
           · intro j₁ _ j₂ _ heq; omega
@@ -653,7 +667,7 @@ theorem zhang_relations {A B : Set ℕ} {n₀ : ℕ} (hn₀ : 1 ≤ n₀)
             (((Finset.range y).filter (· ∈ A)).card : ℤ) +
             (((Finset.Ico y (y + t + 1)).filter (· ∈ A)).card : ℤ) := by exact_mod_cast hcard
         linarith
-      rw [hfyh, hfh]; ring
+      rw [hfyh, hfh]
     -- Bound |(f * δy)(t)| ≤ n₀ and |(fy * δ)(t)| ≤ E
     have hb1 : |conv f δy t| ≤ n₀ := by
       calc |conv f δy t|
@@ -712,8 +726,7 @@ theorem zhang_relations {A B : Set ℕ} {n₀ : ℕ} (hn₀ : 1 ≤ n₀)
                 dsimp [δ]; rw [hr k (Finset.mem_Ico.mp hk).1]; simp
               omega
         _ = E := by
-            dsimp [E, δ]; push_cast
-            exact Finset.sum_congr rfl fun n _ => Int.abs_eq_natAbs _
+            dsimp [E, δ]; push_cast; rfl
     rw [← hlhs, hident]
     calc |conv f δy t - conv fy δ t|
         ≤ |conv f δy t| + |conv fy δ t| := abs_sub _ _
@@ -824,7 +837,7 @@ theorem coarse_endpoint_bounds {A B : Set ℕ} (h : IsAlmostPerfect A B)
     (Δ_max C_max : ℕ) :
     ∃ δ₀ : ℝ, 0 < δ₀ ∧
     ∃ η : ℝ, 0 < η ∧
-    ∃ N_* : ℕ, ∀ N ≥ N_*,
+    ∃ Nstar : ℕ, ∀ N ≥ Nstar,
       |(count A N * count B N : ℤ) - N| ≤ Δ_max →
       crossing A B N ≤ C_max →
       (maxBelow B N ≤ N / 2 ∨ maxBelow A N ≤ N / 2) ∧
@@ -882,9 +895,9 @@ theorem coarse_endpoint_bounds {A B : Set ℕ} (h : IsAlmostPerfect A B)
     (max (100 * ((C_max + C_zh + Δ_max + 2 : ℕ) : ℝ) / ε₁) (10 * ((C_max + C_zh + 2 : ℕ) : ℝ)))
   obtain ⟨NA, hNA⟩ := (tendsto_atTop_atTop.mp hA_inf) M_cnt
   obtain ⟨NB, hNB⟩ := (tendsto_atTop_atTop.mp hB_inf) M_cnt
-  let N_* := max (max (max (max NA NB) (max (4 * N_κ + 10) (16 * n₀ + 20))) (20 * (Δ_max + C_max + C_zh + 10)))
+  let Nstar := max (max (max (max NA NB) (max (4 * N_κ + 10) (16 * n₀ + 20))) (20 * (Δ_max + C_max + C_zh + 10)))
     (Nat.ceil (200 * ((Δ_max + C_max + C_zh + 10 : ℕ) : ℝ) / ε₁) + 20)
-  refine ⟨δ₀, hδ₀_pos, η, hη_pos, N_*, fun N hN hΔ hcross => ?_⟩
+  refine ⟨δ₀, hδ₀_pos, η, hη_pos, Nstar, fun N hN hΔ hcross => ?_⟩
   have hN_NA : NA ≤ N := le_trans (le_trans (le_trans (le_max_left _ _) (le_max_left _ _)) (le_max_left _ _)) (le_trans (le_max_left _ _) hN)
   have hN_NB : NB ≤ N := le_trans (le_trans (le_trans (le_max_right _ _) (le_max_left _ _)) (le_max_left _ _)) (le_trans (le_max_left _ _) hN)
   have hN_4Nκ : 4 * N_κ + 10 ≤ N := le_trans (le_trans (le_max_left _ _) (le_max_right _ _)) (le_trans (le_max_left _ _) (le_trans (le_max_left _ _) hN))
@@ -982,7 +995,15 @@ theorem coarse_endpoint_bounds {A B : Set ℕ} (h : IsAlmostPerfect A B)
       have hu_eq : u = SA_hi.card := by
         have hpart : (Finset.range (N + 1)).filter (· ∈ A) =
             ((Finset.range (N / 2 + 1)).filter (· ∈ A)) ∪ SA_hi := by
-          ext x; simp only [SA_hi, Finset.mem_union, Finset.mem_filter, Finset.mem_range, Finset.mem_Ico]; omega
+          ext x; simp only [SA_hi, Finset.mem_union, Finset.mem_filter, Finset.mem_range, Finset.mem_Ico]
+          constructor
+          · rintro ⟨h1, h2⟩
+            by_cases hlt : x < N / 2 + 1
+            · exact Or.inl ⟨hlt, h2⟩
+            · exact Or.inr ⟨⟨by omega, h1⟩, h2⟩
+          · rintro (⟨h1, h2⟩ | ⟨⟨h1, h2⟩, h3⟩)
+            · exact ⟨by omega, h2⟩
+            · exact ⟨by omega, h3⟩
         have hdisj : Disjoint ((Finset.range (N / 2 + 1)).filter (· ∈ A)) SA_hi := by
           rw [Finset.disjoint_left]; intro x h1 h2
           simp only [SA_hi, Finset.mem_filter, Finset.mem_range, Finset.mem_Ico] at h1 h2; omega
@@ -992,7 +1013,15 @@ theorem coarse_endpoint_bounds {A B : Set ℕ} (h : IsAlmostPerfect A B)
       have hv_eq : v = SB_hi.card := by
         have hpart : (Finset.range (N + 1)).filter (· ∈ B) =
             ((Finset.range (N / 2 + 1)).filter (· ∈ B)) ∪ SB_hi := by
-          ext x; simp only [SB_hi, Finset.mem_union, Finset.mem_filter, Finset.mem_range, Finset.mem_Ico]; omega
+          ext x; simp only [SB_hi, Finset.mem_union, Finset.mem_filter, Finset.mem_range, Finset.mem_Ico]
+          constructor
+          · rintro ⟨h1, h2⟩
+            by_cases hlt : x < N / 2 + 1
+            · exact Or.inl ⟨hlt, h2⟩
+            · exact Or.inr ⟨⟨by omega, h1⟩, h2⟩
+          · rintro (⟨h1, h2⟩ | ⟨⟨h1, h2⟩, h3⟩)
+            · exact ⟨by omega, h2⟩
+            · exact ⟨by omega, h3⟩
         have hdisj : Disjoint ((Finset.range (N / 2 + 1)).filter (· ∈ B)) SB_hi := by
           rw [Finset.disjoint_left]; intro x h1 h2
           simp only [SB_hi, Finset.mem_filter, Finset.mem_range, Finset.mem_Ico] at h1 h2; omega
@@ -1065,7 +1094,15 @@ theorem coarse_endpoint_bounds {A B : Set ℕ} (h : IsAlmostPerfect A B)
       have hdiff_eq : count X N - count X (N - x) = SX_hi.card := by
         have hpart : (Finset.range (N + 1)).filter (· ∈ X) =
             ((Finset.range (N - x + 1)).filter (· ∈ X)) ∪ SX_hi := by
-          ext a; simp only [SX_hi, Finset.mem_union, Finset.mem_filter, Finset.mem_range, Finset.mem_Ico]; omega
+          ext a; simp only [SX_hi, Finset.mem_union, Finset.mem_filter, Finset.mem_range, Finset.mem_Ico]
+          constructor
+          · rintro ⟨h1, h2⟩
+            by_cases hlt : a < N - x + 1
+            · exact Or.inl ⟨hlt, h2⟩
+            · exact Or.inr ⟨⟨by omega, h1⟩, h2⟩
+          · rintro (⟨h1, h2⟩ | ⟨⟨h1, h2⟩, h3⟩)
+            · exact ⟨by omega, h2⟩
+            · exact ⟨by omega, h3⟩
         have hdisj : Disjoint ((Finset.range (N - x + 1)).filter (· ∈ X)) SX_hi := by
           rw [Finset.disjoint_left]; intro a h1 h2
           simp only [SX_hi, Finset.mem_filter, Finset.mem_range, Finset.mem_Ico] at h1 h2; omega
