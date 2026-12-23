@@ -932,7 +932,9 @@ lemma binToFour_add_pow_two (k u : ℕ) (hu : u < 2 ^ k) :
   induction k generalizing u with
   | zero =>
     have hu0 : u = 0 := by omega
-    subst hu0; simp [binToFour]
+    subst hu0
+    rw [pow_zero, add_zero, pow_zero, binToFour_eq]
+    simp [binToFour]
   | succ k ihk =>
     rw [binToFour_eq (2 ^ (k + 1) + u), binToFour_eq u]
     have h2 : 2 ^ (k + 1) = 2 * 2 ^ k := by rw [pow_succ']

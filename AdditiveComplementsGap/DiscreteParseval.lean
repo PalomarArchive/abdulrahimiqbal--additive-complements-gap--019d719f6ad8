@@ -100,7 +100,7 @@ lemma dvd_of_pow_eq_pow_mul {Q F FK : ℤ[X]} (hQ0 : Q.coeff 0 = 1)
     -- count p (normalizedFactors Qq) ≤ Qq.natDegree < m
     have hcnt_le : Multiset.count p (UniqueFactorizationMonoid.normalizedFactors Qq) ≤ Qq.natDegree := by
       have hdvd_pow : p ^ (Multiset.count p (UniqueFactorizationMonoid.normalizedFactors Qq)) ∣ Qq := by
-        have hass := UniqueFactorizationMonoid.normalizedFactors_prod hQq_ne
+        have hass := UniqueFactorizationMonoid.prod_normalizedFactors hQq_ne
         have hsub : Multiset.replicate (Multiset.count p (UniqueFactorizationMonoid.normalizedFactors Qq)) p ≤
             UniqueFactorizationMonoid.normalizedFactors Qq :=
           Multiset.le_iff_count.mpr fun q => by
@@ -132,7 +132,16 @@ lemma dvd_of_pow_eq_pow_mul {Q F FK : ℤ[X]} (hQ0 : Q.coeff 0 = 1)
     have hineq : (m - 1) * Multiset.count p (UniqueFactorizationMonoid.normalizedFactors Qq) ≤
         m * Multiset.count p (UniqueFactorizationMonoid.normalizedFactors Fq) := by omega
     -- Since count(p, Qq) < m, (m - 1) * e ≤ m * f forces e ≤ f!
-    nlinarith
+    set cQ := Multiset.count p (UniqueFactorizationMonoid.normalizedFactors Qq)
+    set cF := Multiset.count p (UniqueFactorizationMonoid.normalizedFactors Fq)
+    have hcQ_lt : cQ < m := lt_of_le_of_lt hcnt_le hdeg_q
+    by_contra hlt
+    have h1 : cF + 1 ≤ cQ := by omega
+    have h2 : m * (cF + 1) ≤ m * cQ := Nat.mul_le_mul_left m h1
+    have h3 : (m - 1) * cQ + cQ = m * cQ := by
+      rw [← Nat.succ_mul, Nat.sub_add_cancel (by omega : 1 ≤ m)]
+    have h4 : m * (cF + 1) = m * cF + m := Nat.mul_succ m cF
+    omega
   · rw [Multiset.count_eq_zero.mpr hp]
     exact Nat.zero_le _
 
@@ -785,7 +794,7 @@ lemma single_root_discrete_avg_bound {s L : ℕ} (hL : 1 ≤ L) {p : ℝ} (hp0 :
       2 * A_term + 2 * S_term := by linarith [hpos_b, hneg_b]
   have halg : (1 / (M : ℝ)) * (2 * A_term + 2 * S_term) =
       2 * (A_term / (M : ℝ)) + (1 / (L : ℝ)) * S_term := by
-    rw [hM2L]; field_simp; ring
+    rw [hM2L]; field_simp
   calc (1 / (M : ℝ)) * ((∑ k ∈ Spos, (|u k| / Real.pi) ^ (-p)) + ∑ k ∈ Sneg, (|u k| / Real.pi) ^ (-p))
       ≤ (1 / (M : ℝ)) * (2 * A_term + 2 * S_term) :=
         mul_le_mul_of_nonneg_left hsum_le (by positivity)
@@ -931,7 +940,7 @@ theorem pure_polynomial_rigidity (Q : ℤ[X]) (hQ0 : Q.coeff 0 = 1) (hQ1 : Q.eva
     have hFy := hF_y
     rw [hFH, hHt, show Q * (Polynomial.X ^ y * Ht) = Polynomial.X ^ y * (Q * Ht) by ring] at hFy
     have hFy' : (Polynomial.X ^ y * (Q * Ht)).coeff (0 + y) = 1 := by simpa [zero_add] using hFy
-    rw [Polynomial.coeff_X_pow_mul, Polynomial.coeff_mul_zero, hQ0, one_mul] at hFy'
+    rw [Polynomial.coeff_X_pow_mul, Polynomial.mul_coeff_zero, hQ0, one_mul] at hFy'
     exact hFy'
   -- 3. Cancel Q ^ (m - 1) from (X^y * Q * Ht)^m = Q^(m - 1) * FK
   have hQ_ne : Q ≠ 0 := fun h0 => by rw [h0] at hQ0; simp at hQ0
@@ -969,7 +978,8 @@ theorem pure_polynomial_rigidity (Q : ℤ[X]) (hQ0 : Q.coeff 0 = 1) (hQ1 : Q.eva
             · exact h0_mem
             · rw [Finset.mem_singleton.mp hx']; exact hn_mem
           calc ((Ht.coeff 0 : ℝ) ^ 2) + ((Ht.coeff n : ℝ) ^ 2)
-              = ∑ k ∈ ({0, n} : Finset ℕ), ((Ht.coeff k : ℝ) ^ 2) := (Finset.sum_pair (Ne.symm hn0)).symm
+              = ∑ k ∈ ({0, n} : Finset ℕ), ((Ht.coeff k : ℝ) ^ 2) :=
+                (Finset.sum_pair (f := fun k => (Ht.coeff k : ℝ) ^ 2) (Ne.symm hn0)).symm
             _ ≤ ∑ k ∈ Finset.range (Ht.natDegree + 1), ((Ht.coeff k : ℝ) ^ 2) :=
                 Finset.sum_le_sum_of_subset_of_nonneg hsub (fun k _ _ => sq_nonneg (Ht.coeff k : ℝ))
         rw [hHt0] at hpair
@@ -1040,7 +1050,8 @@ theorem pure_polynomial_rigidity (Q : ℤ[X]) (hQ0 : Q.coeff 0 = 1) (hQ1 : Q.eva
         dsimp [Qc]
         rw [Polynomial.aeval_def, Polynomial.eval_map]
         rfl
-      rw [h1, hprod_roots, Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_multiset_prod,
+      conv_lhs => rw [h1, hprod_roots]
+      rw [Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_multiset_prod,
           Multiset.map_map]
       congr 1
       have hml : Qc.roots = (rootsList : Multiset ℂ) := (Multiset.coe_toList _).symm
@@ -1090,7 +1101,7 @@ theorem pure_polynomial_rigidity (Q : ℤ[X]) (hQ0 : Q.coeff 0 = 1) (hQ1 : Q.eva
       rw [mul_div_assoc', div_lt_iff₀ hMp_pos]
       linarith
     -- Pick a good shift θ₀ avoiding all root arguments φ r = Complex.arg (α r)
-    obtain ⟨θ₀, hθ₀⟩ := exists_good_shift (fun r : Fin s => Complex.arg (α r)) (by dsimp [M]; omega)
+    obtain ⟨θ₀, hθ₀⟩ := exists_good_shift (M := M) (fun r : Fin s => Complex.arg (α r)) (by dsimp [M]; omega)
     rw [discrete_parseval_shifted Ht hM_gt θ₀]
     -- Pointwise bound at each z_k = exp(I * (θ₀ + 2πk/M)) via AM-GM
     have hpt_k : ∀ k : ℕ,
@@ -1198,7 +1209,6 @@ theorem pure_polynomial_rigidity (Q : ℤ[X]) (hQ0 : Q.coeff 0 = 1) (hQ1 : Q.eva
               (|wrapPi (θ₀ + 2 * Real.pi * (k : ℝ) / (M : ℝ) - Complex.arg (α r))| / Real.pi) ^ (-p))) := by
           simp_rw [← Finset.mul_sum]
           rw [Finset.sum_comm]
-          simp_rw [← Finset.mul_sum]
           ring
       _ ≤ (6 / 5 : ℝ) * ((1 / (s : ℝ)) * ∑ _r : Fin s,
             (2 * (((s + 1 : ℕ) : ℝ) ^ p) / ((M : ℝ) ^ (1 - p)) + 1 / (1 - p))) := by
