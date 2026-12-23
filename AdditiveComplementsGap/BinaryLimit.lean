@@ -3769,15 +3769,15 @@ lemma empiricalCDF_bounds {S : Set ℕ} {N : ℕ} (h0 : 0 ∈ S) (x : ℝ) :
 
 /-- Explicit integration-by-parts formula for `empiricalCDF`:
 `exp(-2π i ξ) + 2π i ξ ∫_0^1 exp(-2π i ξ y) empiricalCDF S N y dy = (1 / S(N)) ∑_{a ∈ S ∩ [0, N]} exp(-2π i ξ a / N)`. -/
-lemma empiricalCDF_fourier_sum {S : Set ℕ} {N : ℕ} (h0 : 0 ∈ S) (hN : 1 ≤ N) (ξ : ℝ) :
-    letI := Classical.decPred (· ∈ S)
+lemma empiricalCDF_fourier_sum {S : Set ℕ} [DecidablePred (· ∈ S)] {N : ℕ}
+    (h0 : 0 ∈ S) (hN : 1 ≤ N) (ξ : ℝ) :
     Complex.exp (-(2 * Real.pi * Complex.I * (ξ : ℂ))) +
       (2 * Real.pi * Complex.I * (ξ : ℂ)) *
         ∫ y in (0 : ℝ)..(1 : ℝ),
           Complex.exp (-(2 * Real.pi * Complex.I * (ξ : ℂ) * (y : ℂ))) * (empiricalCDF S N y : ℂ) =
       (1 / (count S N : ℂ)) *
         ∑ a ∈ (Finset.range (N + 1)).filter (· ∈ S),
-          Complex.exp (-(2 * Real.pi * Complex.I * (ξ : ℂ) * ((a : ℝ) / (N : ℝ) : ℂ))) := by
+          Complex.exp (-(2 * Real.pi * Complex.I * (ξ : ℂ) * (((a : ℝ) / (N : ℝ) : ℝ) : ℂ))) := by
   classical
   have hS_pos : (0 : ℕ) < count S N := count_pos_of_mem h0 (Nat.zero_le N)
   have hS_ne : (count S N : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (by omega)
@@ -3798,8 +3798,9 @@ lemma empiricalCDF_fourier_sum {S : Set ℕ} {N : ℕ} (h0 : 0 ∈ S) (hN : 1 �
     rw [div_eq_mul_inv, mul_comm, one_div]
     congr 1
     -- Show count S ⌊y * N⌋₊ = card of a ∈ S ∩ [0, N] with a/N ≤ y!
-    unfold count
-    rw [Finset.card_eq_sum_ones, Nat.cast_sum, ← Finset.sum_filter]
+    have hcnt_eq : count S ⌊y * (N : ℝ)⌋₊ = ((Finset.range (⌊y * (N : ℝ)⌋₊ + 1)).filter (· ∈ S)).card := by
+      unfold count; congr 1; ext a; simp
+    rw [hcnt_eq, Finset.card_eq_sum_ones, Nat.cast_sum, ← Finset.sum_filter]
     have heq_set : ((Finset.range (N + 1)).filter (· ∈ S)).filter (fun a : ℕ => (a : ℝ) / (N : ℝ) ≤ y) =
         (Finset.range (⌊y * (N : ℝ)⌋₊ + 1)).filter (· ∈ S) := by
       ext a; simp only [Finset.mem_filter, Finset.mem_range]
@@ -3850,7 +3851,7 @@ lemma empiricalCDF_fourier_sum {S : Set ℕ} {N : ℕ} (h0 : 0 ∈ S) (hN : 1 �
         ∫ y in (0 : ℝ)..(1 : ℝ),
           Complex.exp (-(2 * Real.pi * Complex.I * (ξ : ℂ) * (y : ℂ))) *
             (if (a : ℝ) / (N : ℝ) ≤ y then (1 : ℂ) else 0) =
-      Complex.exp (-(2 * Real.pi * Complex.I * (ξ : ℂ) * ((a : ℝ) / (N : ℝ) : ℂ))) -
+      Complex.exp (-(2 * Real.pi * Complex.I * (ξ : ℂ) * (((a : ℝ) / (N : ℝ) : ℝ) : ℂ))) -
       Complex.exp (-(2 * Real.pi * Complex.I * (ξ : ℂ))) := by
     intro a ha
     have ha_le : a ≤ N := Nat.lt_succ_iff.mp (Finset.mem_range.mp (Finset.mem_filter.mp ha).1)
@@ -3917,8 +3918,9 @@ lemma empiricalCDF_fourier_sum {S : Set ℕ} {N : ℕ} (h0 : 0 ∈ S) (hN : 1 �
         rw [hneg_c, neg_mul, mul_div_cancel₀ _ hc_ne]
       rw [hlhs]
       have he1 : c * (1 : ℂ) = -(2 * Real.pi * Complex.I * (ξ : ℂ)) := by dsimp [c]; ring
-      have he2 : c * (((a : ℝ) / (N : ℝ) : ℝ) : ℂ) = -(2 * Real.pi * Complex.I * (ξ : ℂ) * ((a : ℝ) / (N : ℝ) : ℂ)) := by
-        dsimp [c]; push_cast; ring
+      have he2 : c * (((a : ℝ) / (N : ℝ) : ℝ) : ℂ) =
+          -(2 * Real.pi * Complex.I * (ξ : ℂ) * (((a : ℝ) / (N : ℝ) : ℝ) : ℂ)) := by
+        dsimp [c]; ring
       rw [he1, he2]; ring
   have hmul_sum : (2 * Real.pi * Complex.I * (ξ : ℂ)) *
       ((1 / (count S N : ℂ)) * ∑ a ∈ (Finset.range (N + 1)).filter (· ∈ S),
@@ -3926,14 +3928,15 @@ lemma empiricalCDF_fourier_sum {S : Set ℕ} {N : ℕ} (h0 : 0 ∈ S) (hN : 1 �
           Complex.exp (-(2 * Real.pi * Complex.I * (ξ : ℂ) * (y : ℂ))) *
             (if (a : ℝ) / (N : ℝ) ≤ y then (1 : ℂ) else 0)) =
       (1 / (count S N : ℂ)) * ∑ a ∈ (Finset.range (N + 1)).filter (· ∈ S),
-        (Complex.exp (-(2 * Real.pi * Complex.I * (ξ : ℂ) * ((a : ℝ) / (N : ℝ) : ℂ))) -
+        (Complex.exp (-(2 * Real.pi * Complex.I * (ξ : ℂ) * (((a : ℝ) / (N : ℝ) : ℝ) : ℂ))) -
          Complex.exp (-(2 * Real.pi * Complex.I * (ξ : ℂ)))) := by
     rw [← mul_assoc, mul_comm (2 * Real.pi * Complex.I * (ξ : ℂ)) (1 / (count S N : ℂ)),
         mul_assoc, Finset.mul_sum]
     congr 1
     exact Finset.sum_congr rfl hterm
   rw [hmul_sum, Finset.sum_sub_distrib, Finset.sum_const]
-  have hcard : ((Finset.range (N + 1)).filter (· ∈ S)).card = count S N := rfl
+  have hcard : ((Finset.range (N + 1)).filter (· ∈ S)).card = count S N := by
+    unfold count; congr 1; ext a; simp
   rw [hcard, nsmul_eq_mul, mul_sub, show (1 / (count S N : ℂ)) * ((count S N : ℂ) * Complex.exp (-(2 * Real.pi * Complex.I * (ξ : ℂ)))) =
       Complex.exp (-(2 * Real.pi * Complex.I * (ξ : ℂ))) by field_simp [hS_ne]]
   ring
@@ -4134,6 +4137,43 @@ private lemma convM_eq_vol_unit_strict {F G : StieltjesFunction ℝ} {α : ℝ}
     exact absurd hnull (ENNReal.ofReal_pos.mpr hpos).ne'
   exact ⟨hG_lt, hF_lt⟩
 
+set_option maxHeartbeats 400000 in
+/-- Part 6a1: Convergence of one empirical exponential sum to `fourierM F.measure ξ`. -/
+private lemma empirical_fourier_factor_limit {X : Set ℕ} [DecidablePred (· ∈ X)]
+    (h0X : 0 ∈ X) (Mseq ψ : ℕ → ℕ) (hM1 : ∀ n, 1 ≤ Mseq (ψ n))
+    {F : StieltjesFunction ℝ}
+    (hF0 : ∀ x < 0, F x = 0) (hF1' : ∀ x ≥ 1, F x = 1)
+    (hF_conv : ∀ x : ℝ, ContinuousAt F x → Tendsto (fun n => empiricalCDF X (Mseq (ψ n)) x) atTop (nhds (F x)))
+    (ξ : ℝ) :
+    Tendsto (fun n => (1 / (count X (Mseq (ψ n)) : ℂ)) *
+        ∑ a ∈ (Finset.range (Mseq (ψ n) + 1)).filter (· ∈ X),
+          Complex.exp (-(2 * Real.pi * Complex.I * (ξ : ℂ) * (((a : ℝ) / (Mseq (ψ n) : ℝ) : ℝ) : ℂ))))
+      atTop (nhds (fourierM F.measure ξ)) := by
+  refine Tendsto.congr (fun n => empiricalCDF_fourier_sum h0X (hM1 n) ξ) ?_
+  rw [fourierM_stieltjes_ibp (by norm_num : (0 : ℝ) < 1) (by norm_num) hF0 hF1' ξ]
+  simp only [Complex.ofReal_one, one_mul, mul_one]
+  refine tendsto_const_nhds.add (tendsto_const_nhds.mul ?_)
+  simp_rw [intervalIntegral.integral_of_le (by norm_num : (0 : ℝ) ≤ 1)]
+  refine MeasureTheory.tendsto_integral_of_dominated_convergence (fun _ => (1 : ℝ)) ?_ (integrable_const _) ?_ ?_
+  · intro n
+    have hmeas : Measurable (empiricalCDF X (Mseq (ψ n))) := (empiricalCDF_mono h0X).measurable
+    exact ((by fun_prop : Continuous _).aestronglyMeasurable).mul
+      (Complex.continuous_ofReal.measurable.comp hmeas).aestronglyMeasurable
+  · intro n; refine Eventually.of_forall fun y => ?_
+    rw [norm_mul, Complex.norm_real, Real.norm_eq_abs]
+    have hrew' : -(2 * Real.pi * Complex.I * (ξ : ℂ) * (y : ℂ)) =
+        ((-(2 * Real.pi * ξ * y) : ℝ) : ℂ) * Complex.I := by push_cast; ring
+    rw [hrew', Complex.norm_exp_ofReal_mul_I, one_mul,
+        abs_of_nonneg (empiricalCDF_bounds h0X y).1]
+    exact (empiricalCDF_bounds h0X y).2
+  · have hae_cont : ∀ᵐ y ∂volume.restrict (Set.Ioc (0 : ℝ) 1), ContinuousAt F y := by
+      rw [ae_iff]
+      have hnull : volume {y : ℝ | ¬ ContinuousAt F y} = 0 :=
+        F.mono.countable_not_continuousAt.measure_zero volume
+      exact le_antisymm (le_trans (Measure.restrict_le_self _) (le_of_eq hnull)) zero_le
+    filter_upwards [hae_cont] with y hy
+    exact tendsto_const_nhds.mul (Complex.continuous_ofReal.continuousAt.tendsto.comp (hF_conv y hy))
+
 set_option maxHeartbeats 800000 in
 /-- Part 6a2: Empirical Fourier convolution limit for a subsequence `Mseq ∘ ψ → ∞` of
 exact-excess levels with bounded crossings and pointwise convergence of `empiricalCDF`. -/
@@ -4156,86 +4196,16 @@ private lemma empirical_fourier_conv_limit {X Y : Set ℕ} {L : ℤ} {n₀ N_κ 
   letI := Classical.decPred (· ∈ X)
   letI := Classical.decPred (· ∈ Y)
   let e : ℝ → ℂ := fun t => Complex.exp (-(2 * Real.pi * Complex.I * (ξ : ℂ) * (t : ℂ)))
+  have hM1 : ∀ n, 1 ≤ Mseq (ψ n) := fun n =>
+    le_trans (by norm_num : 1 ≤ 10) (le_trans (le_max_right N_κ 10) (le_trans (le_max_right n₀ _) (hM_ge (ψ n))))
   have hF_lim : Tendsto (fun n => (1 / (count X (Mseq (ψ n)) : ℂ)) *
       ∑ a ∈ (Finset.range (Mseq (ψ n) + 1)).filter (· ∈ X), e ((a : ℝ) / (Mseq (ψ n) : ℝ)))
-      atTop (nhds (fourierM F.measure ξ)) := by
-    rw [fourierM_stieltjes_ibp (by norm_num : (0 : ℝ) < 1) (by norm_num) hF0 hF1' ξ]
-    have hrew : ∀ n, (1 / (count X (Mseq (ψ n)) : ℂ)) *
-        ∑ a ∈ (Finset.range (Mseq (ψ n) + 1)).filter (· ∈ X), e ((a : ℝ) / (Mseq (ψ n) : ℝ)) =
-        Complex.exp (-(2 * Real.pi * Complex.I * (ξ : ℂ))) +
-          (2 * Real.pi * Complex.I * (ξ : ℂ)) *
-            ∫ y in (0 : ℝ)..(1 : ℝ),
-              Complex.exp (-(2 * Real.pi * Complex.I * (ξ : ℂ) * (y : ℂ))) * (empiricalCDF X (Mseq (ψ n)) y : ℂ) := fun n => by
-      have hM1 : 1 ≤ Mseq (ψ n) := by have := hM_ge (ψ n); omega
-      have hs := (empiricalCDF_fourier_sum (N := Mseq (ψ n)) h0X hM1 ξ).symm
-      rw [← hs]
-      congr 1
-      refine Finset.sum_congr rfl fun a _ => ?_
-      dsimp only [e]
-      rw [Complex.ofReal_div]
-    simp_rw [hrew]
-    simp only [Complex.ofReal_one, one_mul, mul_one]
-    refine tendsto_const_nhds.add (tendsto_const_nhds.mul ?_)
-    simp_rw [intervalIntegral.integral_of_le (by norm_num : (0 : ℝ) ≤ 1)]
-    refine MeasureTheory.tendsto_integral_of_dominated_convergence (fun _ => (1 : ℝ)) ?_ (integrable_const _) ?_ ?_
-    · intro n
-      have hmeas : Measurable (empiricalCDF X (Mseq (ψ n))) := (empiricalCDF_mono h0X).measurable
-      exact ((by fun_prop : Continuous _).aestronglyMeasurable).mul
-        (Complex.continuous_ofReal.measurable.comp hmeas).aestronglyMeasurable
-    · intro n; refine Eventually.of_forall fun y => ?_
-      rw [norm_mul, Complex.norm_real, Real.norm_eq_abs]
-      have hrew' : -(2 * Real.pi * Complex.I * (ξ : ℂ) * (y : ℂ)) =
-          ((-(2 * Real.pi * ξ * y) : ℝ) : ℂ) * Complex.I := by push_cast; ring
-      rw [hrew', Complex.norm_exp_ofReal_mul_I, one_mul,
-          abs_of_nonneg (empiricalCDF_bounds h0X y).1]
-      exact (empiricalCDF_bounds h0X y).2
-    · have hae_cont : ∀ᵐ y ∂volume.restrict (Set.Ioc (0 : ℝ) 1), ContinuousAt F y := by
-        rw [ae_iff]
-        have hnull : volume {y : ℝ | ¬ ContinuousAt F y} = 0 :=
-          F.mono.countable_not_continuousAt.measure_zero volume
-        exact le_antisymm (le_trans (Measure.restrict_le_self _) (le_of_eq hnull)) zero_le
-      filter_upwards [hae_cont] with y hy
-      exact tendsto_const_nhds.mul (Complex.continuous_ofReal.continuousAt.tendsto.comp (hF_conv y hy))
+      atTop (nhds (fourierM F.measure ξ)) :=
+    empirical_fourier_factor_limit h0X Mseq ψ hM1 hF0 hF1' hF_conv ξ
   have hG_lim : Tendsto (fun n => (1 / (count Y (Mseq (ψ n)) : ℂ)) *
       ∑ b ∈ (Finset.range (Mseq (ψ n) + 1)).filter (· ∈ Y), e ((b : ℝ) / (Mseq (ψ n) : ℝ)))
-      atTop (nhds (fourierM G.measure ξ)) := by
-    rw [fourierM_stieltjes_ibp (by norm_num : (0 : ℝ) < 1) (by norm_num) hG0 hG1' ξ]
-    have hrew : ∀ n, (1 / (count Y (Mseq (ψ n)) : ℂ)) *
-        ∑ b ∈ (Finset.range (Mseq (ψ n) + 1)).filter (· ∈ Y), e ((b : ℝ) / (Mseq (ψ n) : ℝ)) =
-        Complex.exp (-(2 * Real.pi * Complex.I * (ξ : ℂ))) +
-          (2 * Real.pi * Complex.I * (ξ : ℂ)) *
-            ∫ y in (0 : ℝ)..(1 : ℝ),
-              Complex.exp (-(2 * Real.pi * Complex.I * (ξ : ℂ) * (y : ℂ))) * (empiricalCDF Y (Mseq (ψ n)) y : ℂ) := fun n => by
-      have hM1 : 1 ≤ Mseq (ψ n) := by have := hM_ge (ψ n); omega
-      have hs := (empiricalCDF_fourier_sum (N := Mseq (ψ n)) h0Y hM1 ξ).symm
-      rw [← hs]
-      congr 1
-      refine Finset.sum_congr rfl fun b _ => ?_
-      dsimp only [e]
-      rw [Complex.ofReal_div]
-    simp_rw [hrew]
-    simp only [Complex.ofReal_one, one_mul, mul_one]
-    refine tendsto_const_nhds.add (tendsto_const_nhds.mul ?_)
-    simp_rw [intervalIntegral.integral_of_le (by norm_num : (0 : ℝ) ≤ 1)]
-    refine MeasureTheory.tendsto_integral_of_dominated_convergence (fun _ => (1 : ℝ)) ?_ (integrable_const _) ?_ ?_
-    · intro n
-      have hmeas : Measurable (empiricalCDF Y (Mseq (ψ n))) := (empiricalCDF_mono h0Y).measurable
-      exact ((by fun_prop : Continuous _).aestronglyMeasurable).mul
-        (Complex.continuous_ofReal.measurable.comp hmeas).aestronglyMeasurable
-    · intro n; refine Eventually.of_forall fun y => ?_
-      rw [norm_mul, Complex.norm_real, Real.norm_eq_abs]
-      have hrew' : -(2 * Real.pi * Complex.I * (ξ : ℂ) * (y : ℂ)) =
-          ((-(2 * Real.pi * ξ * y) : ℝ) : ℂ) * Complex.I := by push_cast; ring
-      rw [hrew', Complex.norm_exp_ofReal_mul_I, one_mul,
-          abs_of_nonneg (empiricalCDF_bounds h0Y y).1]
-      exact (empiricalCDF_bounds h0Y y).2
-    · have hae_cont : ∀ᵐ y ∂volume.restrict (Set.Ioc (0 : ℝ) 1), ContinuousAt G y := by
-        rw [ae_iff]
-        have hnull : volume {y : ℝ | ¬ ContinuousAt G y} = 0 :=
-          G.mono.countable_not_continuousAt.measure_zero volume
-        exact le_antisymm (le_trans (Measure.restrict_le_self _) (le_of_eq hnull)) zero_le
-      filter_upwards [hae_cont] with y hy
-      exact tendsto_const_nhds.mul (Complex.continuous_ofReal.continuousAt.tendsto.comp (hG_conv y hy))
+      atTop (nhds (fourierM G.measure ξ)) :=
+    empirical_fourier_factor_limit h0Y Mseq ψ hM1 hG0 hG1' hG_conv ξ
   have hdisc_lim : Tendsto (fun n =>
       ((1 / (count X (Mseq (ψ n)) : ℂ)) *
         ∑ a ∈ (Finset.range (Mseq (ψ n) + 1)).filter (· ∈ X), e ((a : ℝ) / (Mseq (ψ n) : ℝ))) *
@@ -4339,7 +4309,7 @@ private lemma empirical_fourier_conv_limit {X Y : Set ℕ} {L : ℤ} {n₀ N_κ 
       have hb2 : ‖∑ p ∈ (SX ×ˢ SY).filter (fun p => M < p.1 + p.2), e (((p.1 + p.2 : ℕ) : ℝ) / (M : ℝ))‖ ≤ (C_const : ℝ) := by
         calc _ ≤ ∑ p ∈ (SX ×ˢ SY).filter (fun p => M < p.1 + p.2), ‖e (((p.1 + p.2 : ℕ) : ℝ) / (M : ℝ))‖ := norm_sum_le _ _
           _ = (((SX ×ˢ SY).filter (fun p => M < p.1 + p.2)).card : ℝ) := by simp [he_norm]
-          _ = (crossing X Y M : ℝ) := rfl
+          _ = (crossing X Y M : ℝ) := by unfold crossing; congr 2; ext ⟨a, b⟩; simp [SX, SY]
           _ ≤ (C_const : ℝ) := by exact_mod_cast hM_cross (ψ n)
       calc _ ≤ ‖∑ k ∈ Finset.range n₀, (((rep X Y k : ℤ) - 1 : ℤ) : ℂ) * e ((k : ℝ) / (M : ℝ))‖ +
               ‖e ((M : ℝ) / (M : ℝ))‖ +
