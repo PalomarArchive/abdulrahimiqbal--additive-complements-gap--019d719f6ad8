@@ -55,11 +55,9 @@ lemma conv_assoc (u v w : ℕ → ℤ) (n : ℕ) :
   refine Finset.sum_bij (fun p _ => ⟨p.2, p.1 - p.2⟩) ?_ ?_ ?_ ?_
   · intro ⟨i, j⟩ hp
     simp only [Finset.mem_sigma, Finset.mem_range] at hp ⊢
-    dsimp only at hp ⊢
     omega
   · intro ⟨i₁, j₁⟩ h₁ ⟨i₂, j₂⟩ h₂ h
     simp only [Finset.mem_sigma, Finset.mem_range] at h₁ h₂
-    dsimp only at h₁ h₂
     have hfst : j₁ = j₂ := congrArg Sigma.fst h
     subst hfst
     have hsnd : i₁ - j₁ = i₂ - j₁ := by
@@ -67,14 +65,13 @@ lemma conv_assoc (u v w : ℕ → ℤ) (n : ℕ) :
     exact Sigma.ext (by omega) (heq_of_eq rfl)
   · intro ⟨a, b⟩ hp
     simp only [Finset.mem_sigma, Finset.mem_range] at hp ⊢
-    dsimp only at hp ⊢
     refine ⟨⟨a + b, a⟩, ?_, ?_⟩
     · dsimp only; exact ⟨by omega, by omega⟩
     · exact Sigma.ext rfl (heq_of_eq (by dsimp only; omega))
   · intro ⟨i, j⟩ hp
     simp only [Finset.mem_sigma, Finset.mem_range] at hp
     dsimp only at hp ⊢
-    congr 1; congr 1; omega
+    congr 1; congr 1; congr 1; omega
 
 lemma conv_add_right (u v w : ℕ → ℤ) (n : ℕ) :
     conv u (fun k => v k + w k) n = conv u v n + conv u w n := by
@@ -169,10 +166,9 @@ lemma minAbove_spec {S : Set ℕ} (hinf : S.Infinite) (N : ℕ) :
     obtain ⟨s, hs, hgt⟩ := hinf.exists_gt N
     exact ⟨s, hs, hgt⟩
   unfold minAbove
-  split_ifs with h
-  · obtain ⟨hm, hlt⟩ := Nat.find_spec h
-    exact ⟨hm, hlt, fun s hs hgt => Nat.find_min' h ⟨hs, hgt⟩⟩
-  · exact absurd hex h
+  simp only [hex, ↓reduceDIte]
+  obtain ⟨hm, hlt⟩ := Nat.find_spec hex
+  exact ⟨hm, hlt, fun s hs hgt => Nat.find_min' hex ⟨hs, hgt⟩⟩
 
 lemma consecutive_maxBelow_minAbove {S : Set ℕ} (h0 : 0 ∈ S) (hinf : S.Infinite) (N : ℕ) :
     maxBelow S N < minAbove S N ∧
@@ -872,18 +868,23 @@ theorem coarse_endpoint_bounds {A B : Set ℕ} (h : IsAlmostPerfect A B)
     have h5_pos : 0 < 5 - η := by linarith
     -- Show κ < 2 * (4 - η₀) / (5 - η₀) ≤ 2 * (4 - η) / (5 - η) where η₀ = (4 - κ/(2-κ))/2
     let η₀ := (4 - κ / (2 - κ)) / 2
-    have hη₀_lt : η₀ < 4 := by dsimp [η₀]; have : 0 < κ / (2 - κ) := by positivity; linarith
+    have hη₀_lt : η₀ < 4 := by
+      dsimp [η₀]
+      have : 0 < κ / (2 - κ) := div_pos (by linarith) (by linarith)
+      linarith
     have h5₀_pos : 0 < 5 - η₀ := by linarith
     have hmono : 2 * (4 - η₀) / (5 - η₀) ≤ 2 * (4 - η) / (5 - η) := by
       rw [div_le_div_iff₀ h5₀_pos h5_pos]
-      nlinarith
+      have hη_le₀ : η ≤ η₀ := hη_le
+      nlinarith only [hη_le₀]
     have hstrict : κ < 2 * (4 - η₀) / (5 - η₀) := by
       rw [lt_div_iff₀ h5₀_pos]
-      have hclear : κ * (6 * (2 - κ) + κ) < 2 * (4 * (2 - κ) + κ) := by nlinarith
+      have hclear : κ * (6 * (2 - κ) + κ) < 2 * (4 * (2 - κ) + κ) := by nlinarith only [hκ_gt, hκ_lt]
+      have h2κ : (2 - κ) ≠ 0 := by linarith
       have hL : κ * (5 - η₀) = κ * (6 * (2 - κ) + κ) / (2 * (2 - κ)) := by
-        dsimp [η₀]; field_simp; ring
+        dsimp [η₀]; field_simp [h2κ]; ring
       have hR : 2 * (4 - η₀) = 2 * (4 * (2 - κ) + κ) / (2 * (2 - κ)) := by
-        dsimp [η₀]; field_simp; ring
+        dsimp [η₀]; field_simp [h2κ]; ring
       rw [hL, hR]
       exact div_lt_div_of_pos_right hclear (by linarith)
     exact lt_of_lt_of_le hstrict hmono
@@ -917,12 +918,14 @@ theorem coarse_endpoint_bounds {A B : Set ℕ} (h : IsAlmostPerfect A B)
     have h1 := (abs_le.mp hΔ).2
     have h1r : ((count A N * count B N : ℕ) : ℝ) - (N : ℝ) ≤ (Δ_max : ℝ) := by exact_mod_cast h1
     push_cast at h1r; linarith
+  have hN_pos_all : (0 : ℝ) < (N : ℝ) := by exact_mod_cast (by omega : 0 < N)
   have hA_small : ((C_max + 2 : ℕ) : ℝ) * (count A N : ℝ) ≤ (ε₁ / 40) * (N : ℝ) := by
     have hB_r : (M_cnt : ℝ) ≤ (count B N : ℝ) := by exact_mod_cast hB_big
-    have h1 : (count A N : ℝ) * (M_cnt : ℝ) ≤ (N : ℝ) + Δ_max := by nlinarith
+    have h1 : (count A N : ℝ) * (M_cnt : ℝ) ≤ (N : ℝ) + Δ_max :=
+      le_trans (mul_le_mul_of_nonneg_left hB_r (Nat.cast_nonneg _)) hAB_hi
     have h2 : 100 * ((C_max + C_zh + Δ_max + 2 : ℕ) : ℝ) ≤ ε₁ * (M_cnt : ℝ) := by
       have hlt := lt_of_le_of_lt (le_max_left _ _) hM_cnt
-      exact le_of_lt ((div_lt_iff₀ hε₁_pos).mp hlt)
+      linarith [(div_lt_iff₀ hε₁_pos).mp hlt]
     have hΔN : (Δ_max : ℝ) ≤ (N : ℝ) / 20 := by
       have : 20 * Δ_max ≤ N := by omega
       have : 20 * (Δ_max : ℝ) ≤ (N : ℝ) := by exact_mod_cast this
@@ -935,13 +938,14 @@ theorem coarse_endpoint_bounds {A B : Set ℕ} (h : IsAlmostPerfect A B)
         _ ≤ (ε₁ * (M_cnt : ℝ)) * (count A N : ℝ) := by gcongr
         _ = ε₁ * ((count A N : ℝ) * (M_cnt : ℝ)) := by ring
         _ ≤ ε₁ * ((N : ℝ) + Δ_max) := by gcongr
-    nlinarith
+    nlinarith only [hstep, hΔN, hε₁_pos, hN_pos_all]
   have hB_small : ((C_max + 2 : ℕ) : ℝ) * (count B N : ℝ) ≤ (ε₁ / 40) * (N : ℝ) := by
     have hA_r : (M_cnt : ℝ) ≤ (count A N : ℝ) := by exact_mod_cast hA_big
-    have h1 : (M_cnt : ℝ) * (count B N : ℝ) ≤ (N : ℝ) + Δ_max := by nlinarith
+    have h1 : (M_cnt : ℝ) * (count B N : ℝ) ≤ (N : ℝ) + Δ_max :=
+      le_trans (mul_le_mul_of_nonneg_right hA_r (Nat.cast_nonneg _)) hAB_hi
     have h2 : 100 * ((C_max + C_zh + Δ_max + 2 : ℕ) : ℝ) ≤ ε₁ * (M_cnt : ℝ) := by
       have hlt := lt_of_le_of_lt (le_max_left _ _) hM_cnt
-      exact le_of_lt ((div_lt_iff₀ hε₁_pos).mp hlt)
+      linarith [(div_lt_iff₀ hε₁_pos).mp hlt]
     have hΔN : (Δ_max : ℝ) ≤ (N : ℝ) / 20 := by
       have : 20 * Δ_max ≤ N := by omega
       have : 20 * (Δ_max : ℝ) ≤ (N : ℝ) := by exact_mod_cast this
@@ -954,7 +958,7 @@ theorem coarse_endpoint_bounds {A B : Set ℕ} (h : IsAlmostPerfect A B)
         _ ≤ (ε₁ * (M_cnt : ℝ)) * (count B N : ℝ) := by gcongr
         _ = ε₁ * ((M_cnt : ℝ) * (count B N : ℝ)) := by ring
         _ ≤ ε₁ * ((N : ℝ) + Δ_max) := by gcongr
-    nlinarith
+    nlinarith only [hstep, hΔN, hε₁_pos, hN_pos_all]
   have hΔ_eps : ((Δ_max + C_max + C_zh + 10 : ℕ) : ℝ) ≤ (ε₁ / 200) * (N : ℝ) := by
     have := (div_le_iff₀ hε₁_pos).mp hN_eps
     linarith
@@ -1035,8 +1039,8 @@ theorem coarse_endpoint_bounds {A B : Set ℕ} (h : IsAlmostPerfect A B)
         simp only [SA_hi, SB_hi, Finset.mem_product, Finset.mem_filter, Finset.mem_Ico, Finset.mem_range] at hp ⊢
         exact ⟨⟨⟨by omega, hp.1.2⟩, ⟨by omega, hp.2.2⟩⟩, by omega⟩
       exact le_trans (Finset.card_le_card hsub) hcross
-    have hu_le : u ≤ C_max := by nlinarith
-    have hv_le : v ≤ C_max := by nlinarith
+    have hu_le : u ≤ C_max := le_trans (Nat.le_mul_of_pos_right u hv_pos) huv_le
+    have hv_le : v ≤ C_max := le_trans (Nat.le_mul_of_pos_left v hu_pos) huv_le
     have hhalf_ge : N_κ ≤ N / 2 := by omega
     have hκ_half := hκ (N / 2) hhalf_ge
     have hA_eq : (count A (N / 2) : ℝ) = (count A N : ℝ) - (u : ℝ) := by
@@ -1054,12 +1058,17 @@ theorem coarse_endpoint_bounds {A B : Set ℕ} (h : IsAlmostPerfect A B)
     have hprod_lb : (N : ℝ) - (Δ_max : ℝ) - (C_max : ℝ) * ((count A N : ℝ) + (count B N : ℝ)) ≤
         ((count A (N / 2) * count B (N / 2) : ℕ) : ℝ) := by
       push_cast; rw [hA_eq, hB_eq]
-      nlinarith
+      nlinarith only [hAB_lo, hu_r, hv_r,
+        Nat.cast_nonneg (α := ℝ) (count A N), Nat.cast_nonneg (α := ℝ) (count B N),
+        Nat.cast_nonneg (α := ℝ) u, Nat.cast_nonneg (α := ℝ) v]
     have hε_le : ε₁ ≤ 2 - κ := le_trans (le_min_left _ _) (le_min_left _ _)
     have hC_r : (C_max : ℝ) ≤ ((C_max + 2 : ℕ) : ℝ) := by push_cast; linarith
     have hΔ_r : (Δ_max : ℝ) ≤ ((Δ_max + C_max + C_zh + 10 : ℕ) : ℝ) := by push_cast; linarith
-    have hN_pos : (0 : ℝ) < (N : ℝ) := by exact_mod_cast (by omega : 0 < N)
-    nlinarith
+    have hCA : (C_max : ℝ) * (count A N : ℝ) ≤ (ε₁ / 40) * (N : ℝ) :=
+      le_trans (mul_le_mul_of_nonneg_right hC_r (Nat.cast_nonneg _)) hA_small
+    have hCB : (C_max : ℝ) * (count B N : ℝ) ≤ (ε₁ / 40) * (N : ℝ) :=
+      le_trans (mul_le_mul_of_nonneg_right hC_r (Nat.cast_nonneg _)) hB_small
+    nlinarith only [hprod_lb, hκ_half, hhalf_r, hκ_gt, hCA, hCB, hΔ_r, hΔ_eps, hε_le, hN_pos_all]
   -- Claim 2: Cannot have BOTH ≤ N / 2 (since a_N + b_N ≥ N and N ≥ 20, wait: if N even, a_N = b_N = N/2!
   -- Wait: if maxBelow A N ≤ N/2 and maxBelow B N ≤ N/2, then a_N + b_N = N forces a_N = N/2, b_N = N/2,
   -- AND in fact we will prove maxBelow ≤ (3/8 - δ₀) N < N/2, so BOTH ≤ N/2 is impossible immediately!)
@@ -1132,15 +1141,17 @@ theorem coarse_endpoint_bounds {A B : Set ℕ} (h : IsAlmostPerfect A B)
         have hcast : ((N - x : ℕ) : ℝ) = (N : ℝ) - (x : ℝ) := Nat.cast_sub (by omega)
         rw [hcast, hY_eq] at hκ_Nx
         push_cast at hκ_Nx
-        nlinarith
+        nlinarith only [hκ_Nx, hX_lb, hXY_lo, Nat.cast_nonneg (α := ℝ) (count Y N)]
       have hδ_le : δ₀ ≤ (3 / 8 - (κ - 1) / κ) / 2 := le_trans (min_le_right _ _) (min_le_left _ _)
       have hε_le : ε₁ ≤ δ₀ := le_trans (le_min_left _ _) (le_min_right _ _)
       have hC_r : (C_max : ℝ) ≤ ((C_max + 2 : ℕ) : ℝ) := by push_cast; linarith
       have hΔ_r : (Δ_max : ℝ) ≤ ((Δ_max + C_max + C_zh + 10 : ℕ) : ℝ) := by push_cast; linarith
-      have hN_pos : (0 : ℝ) < (N : ℝ) := by exact_mod_cast (by omega : 0 < N)
       have hκ_pos : 0 < κ := by linarith
+      have hCY : (C_max : ℝ) * (count Y N : ℝ) ≤ (ε₁ / 40) * (N : ℝ) :=
+        le_trans (mul_le_mul_of_nonneg_right hC_r (Nat.cast_nonneg _)) hY_sm
       -- κ * x ≤ (κ - 1) * N + Δ_max + C_max * Y(N) ≤ (κ - 1) * N + (ε₁/20) * N
-      have hκx : κ * (x : ℝ) ≤ (κ - 1) * (N : ℝ) + (ε₁ / 20) * (N : ℝ) := by nlinarith
+      have hκx : κ * (x : ℝ) ≤ (κ - 1) * (N : ℝ) + (ε₁ / 20) * (N : ℝ) := by
+        nlinarith only [hprod_Nx, hCY, hΔ_r, hΔ_eps, hε₁_pos, hN_pos_all]
       have hdiv : (x : ℝ) ≤ ((κ - 1) / κ + ε₁ / (20 * κ)) * (N : ℝ) := by
         rw [← mul_le_mul_iff_right₀ hκ_pos]
         have hrew : ((κ - 1) / κ + ε₁ / (20 * κ)) * (N : ℝ) * κ =
@@ -1148,9 +1159,9 @@ theorem coarse_endpoint_bounds {A B : Set ℕ} (h : IsAlmostPerfect A B)
         linarith
       have hgap : (κ - 1) / κ + ε₁ / (20 * κ) < 3 / 8 - δ₀ := by
         have h1' : ε₁ / (20 * κ) < δ₀ := by
-          rw [div_lt_iff₀ (by positivity)]; nlinarith
+          rw [div_lt_iff₀ (by positivity)]; nlinarith only [hκ_gt, hε_le, hδ₀_pos]
         linarith
-      nlinarith
+      nlinarith only [hdiv, hgap, hN_pos_all]
     -- Step B: Zhang's Lemma 4.2 gives y < (4 - η) * x (and hence x > (1/4 + δ₀) * N!)
     -- First show: if y ≥ 3 * x + n₀ AND x ≥ 2 * n₀, then y < (4 - η) * x AND y / (y + x) ≤ ...
     have hzh_bound : 2 * n₀ ≤ x → 3 * x + n₀ ≤ y → (y : ℝ) < (4 - η) * (x : ℝ) ∧
@@ -1207,26 +1218,27 @@ theorem coarse_endpoint_bounds {A B : Set ℕ} (h : IsAlmostPerfect A B)
       -- Note C_zh / Y(N) ≤ ε₁ / 100 and C_zh / y ≤ ε₁ / 200
       have hCzh_Y : (C_zh : ℝ) ≤ (ε₁ / 100) * (count Y N : ℝ) := by
         have hlt := lt_of_le_of_lt (le_max_left _ _) hM_cnt
-        have h1 : 100 * ((C_max + C_zh + Δ_max + 2 : ℕ) : ℝ) ≤ ε₁ * (M_cnt : ℝ) :=
-          le_of_lt ((div_lt_iff₀ hε₁_pos).mp hlt)
+        have h1 : 100 * ((C_max + C_zh + Δ_max + 2 : ℕ) : ℝ) ≤ ε₁ * (M_cnt : ℝ) := by
+          linarith [(div_lt_iff₀ hε₁_pos).mp hlt]
         have hY_r : (M_cnt : ℝ) ≤ (count Y N : ℝ) := by exact_mod_cast hYbig
         have hCz_le : (C_zh : ℝ) ≤ ((C_max + C_zh + Δ_max + 2 : ℕ) : ℝ) := by push_cast; linarith
-        nlinarith
+        nlinarith only [h1, hY_r, hCz_le, hε₁_pos]
       have hCzh_y : (C_zh : ℝ) ≤ (ε₁ / 200) * (y : ℝ) := by
         have hCz_le : (C_zh : ℝ) ≤ ((Δ_max + C_max + C_zh + 10 : ℕ) : ℝ) := by push_cast; linarith
         have hN_lt_yr : (N : ℝ) < (y : ℝ) := by exact_mod_cast hN_lt_y
-        nlinarith
+        nlinarith only [hCz_le, hΔ_eps, hN_lt_yr, hε₁_pos]
       have hratio : (2 - ε₁ / 50) * (y : ℝ) ≤ κ * ((y : ℝ) + (x : ℝ)) := by
+        have hε_sm : ε₁ ≤ 1 / 100 := le_trans (le_min_right _ _) (le_min_left _ _)
+        have hy_nn : (0 : ℝ) ≤ (y : ℝ) := Nat.cast_nonneg y
         have h1 : (2 - ε₁ / 100) * (count Y N : ℝ) ≤ 2 * (count Y N : ℝ) - (C_zh : ℝ) := by linarith
         have h2 : (1 - ε₁ / 200) * (y : ℝ) ≤ (y : ℝ) - (C_zh : ℝ) := by linarith
         have h3 : (2 - ε₁ / 100) * (count Y N : ℝ) * ((1 - ε₁ / 200) * (y : ℝ)) ≤
             (count Y N : ℝ) * (κ * ((y : ℝ) + (x : ℝ))) :=
-          le_trans (mul_le_mul h1 h2 (by nlinarith [show ε₁ ≤ 1/100 from le_trans (le_min_right _ _) (le_min_left _ _)])
-            (by nlinarith [show ε₁ ≤ 1/100 from le_trans (le_min_right _ _) (le_min_left _ _)])) hmul_ineq
+          le_trans (mul_le_mul h1 h2 (by nlinarith only [hε_sm, hy_nn])
+            (by nlinarith only [hε_sm, hY_pos])) hmul_ineq
         have h4 : (2 - ε₁ / 100) * (1 - ε₁ / 200) * (y : ℝ) ≤ κ * ((y : ℝ) + (x : ℝ)) := by
-          nlinarith
-        have hε_sm : ε₁ ≤ 1 / 100 := le_trans (le_min_right _ _) (le_min_left _ _)
-        nlinarith
+          nlinarith only [h3, hY_pos]
+        nlinarith only [h4, hε_sm, hε₁_pos, hy_nn]
       -- From (2 - ε₁/50) y ≤ κ (y + x):
       constructor
       · -- Show y < (4 - η) * x
@@ -1239,8 +1251,9 @@ theorem coarse_endpoint_bounds {A B : Set ℕ} (h : IsAlmostPerfect A B)
         have h4_pos : 0 < 4 - η := by linarith
         have hy_pos' : (0 : ℝ) < (y : ℝ) := by exact_mod_cast (by omega : 0 < y)
         have hmul1 : (4 - η) * ((y : ℝ) + (x : ℝ)) ≤ (5 - η) * (y : ℝ) := by linarith
-        have hmul2 : (2 - ε₁ / 50) * (4 - η) * (y : ℝ) ≤ κ * (5 - η) * (y : ℝ) := by nlinarith
-        have hmul3 : (2 - ε₁ / 50) * (4 - η) ≤ κ * (5 - η) := by nlinarith
+        have hmul2 : (2 - ε₁ / 50) * (4 - η) * (y : ℝ) ≤ κ * (5 - η) * (y : ℝ) := by
+          nlinarith only [hratio, hmul1, h4_pos, hκ_gt]
+        have hmul3 : (2 - ε₁ / 50) * (4 - η) ≤ κ * (5 - η) := by nlinarith only [hmul2, hy_pos']
         have hdiv : 2 * (4 - η) / (5 - η) - κ ≤ (ε₁ / 50) * (4 - η) / (5 - η) := by
           rw [sub_le_iff_le_add, div_le_iff₀ h5_pos]
           have hrew : (κ + ε₁ / 50 * (4 - η) / (5 - η)) * (5 - η) =
@@ -1248,21 +1261,22 @@ theorem coarse_endpoint_bounds {A B : Set ℕ} (h : IsAlmostPerfect A B)
           linarith
         have hfrac : (4 - η) / (5 - η) < 1 := (div_lt_one h5_pos).mpr (by linarith)
         have hrhs : (ε₁ / 50) * (4 - η) / (5 - η) < ε₁ := by
-          rw [mul_div_assoc]; nlinarith
+          rw [mul_div_assoc]; nlinarith only [hfrac, hε₁_pos]
         linarith
       · -- Show (2 - κ)/κ * N - (ε₁/2) * N < x
         have hN_lt_yr : (N : ℝ) < (y : ℝ) := by exact_mod_cast hN_lt_y
         have hκ_pos : 0 < κ := by linarith
-        have h1' : (2 - κ - ε₁ / 50) * (N : ℝ) < κ * (x : ℝ) := by nlinarith
+        have hε_sm : ε₁ ≤ 1 / 100 := le_trans (le_min_right _ _) (le_min_left _ _)
+        have h1' : (2 - κ - ε₁ / 50) * (N : ℝ) < κ * (x : ℝ) := by
+          nlinarith only [hratio, hN_lt_yr, hε_sm, hκ_lt]
         have h2' : (2 - κ) / κ * (N : ℝ) - ε₁ / (50 * κ) * (N : ℝ) < (x : ℝ) := by
           rw [← mul_lt_mul_iff_right₀ hκ_pos]
           have hrew : ((2 - κ) / κ * (N : ℝ) - ε₁ / (50 * κ) * (N : ℝ)) * κ =
               (2 - κ - ε₁ / 50) * (N : ℝ) := by field_simp
           linarith
-        have hN_pos : (0 : ℝ) < (N : ℝ) := by exact_mod_cast (by omega : 0 < N)
         have h3' : ε₁ / (50 * κ) < ε₁ / 2 := by
-          rw [div_lt_div_iff₀ (by positivity) (by norm_num)]; nlinarith
-        nlinarith
+          rw [div_lt_div_iff₀ (by positivity) (by norm_num)]; nlinarith only [hκ_gt, hε₁_pos]
+        nlinarith only [h2', h3', hN_pos_all]
     -- Step C: Rule out x < 2 * n₀ (if x < 2 * n₀ then count Y N = count Y x ≤ 2 * n₀ < M_cnt, contradiction!)
     have hx_2n0 : 2 * n₀ ≤ x := by
       by_contra hlt; push_neg at hlt
@@ -1281,8 +1295,7 @@ theorem coarse_endpoint_bounds {A B : Set ℕ} (h : IsAlmostPerfect A B)
       · have h1 := (hzh_bound hx_2n0 h3x).2
         have hδ_le : δ₀ ≤ ((2 - κ) / κ - 1 / 4) / 2 := le_trans (min_le_right _ _) (min_le_right _ _)
         have hε_le : ε₁ ≤ δ₀ := le_trans (le_min_left _ _) (le_min_right _ _)
-        have hN_pos : (0 : ℝ) < (N : ℝ) := by exact_mod_cast (by omega : 0 < N)
-        nlinarith
+        nlinarith only [h1, hδ_le, hε_le, hN_pos_all, hδ₀_pos]
       · push_neg at h3x
         obtain ⟨_, hN_lt_y, _⟩ := minAbove_spec hYinf N
         have h3x_gt : N < 3 * x + n₀ := lt_trans hN_lt_y h3x
@@ -1292,8 +1305,7 @@ theorem coarse_endpoint_bounds {A B : Set ℕ} (h : IsAlmostPerfect A B)
           have : 16 * (n₀ : ℝ) ≤ (N : ℝ) := by exact_mod_cast this
           linarith
         have hδ_small : δ₀ ≤ 1 / 24 := min_le_left _ _
-        have hN_pos : (0 : ℝ) < (N : ℝ) := by exact_mod_cast (by omega : 0 < N)
-        nlinarith
+        nlinarith only [h3xr, hn0_sm, hδ_small, hN_pos_all]
     have hy_upper : (y : ℝ) < (4 - η) * (x : ℝ) := by
       by_cases h3x : 3 * x + n₀ ≤ y
       · exact (hzh_bound hx_2n0 h3x).1
@@ -1302,7 +1314,7 @@ theorem coarse_endpoint_bounds {A B : Set ℕ} (h : IsAlmostPerfect A B)
         have hη_le : η ≤ 1 / 2 := min_le_left _ _
         have hx_big : (2 * n₀ : ℝ) ≤ (x : ℝ) := by exact_mod_cast hx_2n0
         have hn0_pos : (0 : ℝ) < (n₀ : ℝ) := by exact_mod_cast hn₀
-        nlinarith
+        nlinarith only [h3xr, hη_le, hx_big, hn0_pos]
     exact ⟨hx_lower, hx_upper, hy_upper⟩
   have hB_side : maxBelow B N ≤ N / 2 →
       (1 / 4 + δ₀) * (N : ℝ) < (maxBelow B N : ℝ) ∧
@@ -1326,8 +1338,7 @@ theorem coarse_endpoint_bounds {A B : Set ℕ} (h : IsAlmostPerfect A B)
     have h2 := (hA_side hA).2.1
     have hsum := (sum_maxBelow_bounds h0A h0B hr (by omega) hcross).1
     have hsum_r : (N : ℝ) ≤ (maxBelow A N : ℝ) + (maxBelow B N : ℝ) := by exact_mod_cast hsum
-    have hN_pos : (0 : ℝ) < (N : ℝ) := by exact_mod_cast (by omega : 0 < N)
-    nlinarith
+    nlinarith only [h1, h2, hsum_r, hN_pos_all, hδ₀_pos]
   exact ⟨hhalf_or, hnot_both, hB_side, hA_side⟩
 
 end
