@@ -64,7 +64,7 @@ lemma conv_assoc (u v w : ℕ → ℤ) (n : ℕ) :
       simpa using (Sigma.mk.inj h).2
     have hi1 : j₁ ≤ i₁ := Nat.lt_succ_iff.mp h₁.2
     have hi2 : j₁ ≤ i₂ := Nat.lt_succ_iff.mp h₂.2
-    exact Sigma.ext (by omega) (heq_of_eq rfl)
+    exact Sigma.ext (show i₁ = i₂ by omega) (heq_of_eq rfl)
   · intro ⟨a, b⟩ hp
     simp only [Finset.mem_sigma, Finset.mem_range] at hp ⊢
     refine ⟨⟨a + b, a⟩, ?_, ?_⟩
@@ -828,6 +828,7 @@ with `|A(N)B(N) - N| ≤ Δ_max` and `crossing A B N ≤ C_max`:
    - `(1/4 + δ₀) * N < maxBelow B N < (3/8 - δ₀) * N`,
    - `minAbove B N < (4 - η) * maxBelow B N`.
 (And symmetrically if `maxBelow A N ≤ N / 2`.) -/
+set_option maxHeartbeats 800000 in
 theorem coarse_endpoint_bounds {A B : Set ℕ} (h : IsAlmostPerfect A B)
     (h0A : 0 ∈ A) (h0B : 0 ∈ B)
     {n₀ : ℕ} (hn₀ : 1 ≤ n₀) (hr : ∀ n ≥ n₀, rep A B n = 1)
@@ -1071,7 +1072,7 @@ theorem coarse_endpoint_bounds {A B : Set ℕ} (h : IsAlmostPerfect A B)
       le_trans (mul_le_mul_of_nonneg_right hC_r (Nat.cast_nonneg _)) hA_small
     have hCB : (C_max : ℝ) * (count B N : ℝ) ≤ (ε₁ / 40) * (N : ℝ) :=
       le_trans (mul_le_mul_of_nonneg_right hC_r (Nat.cast_nonneg _)) hB_small
-    nlinarith only [hprod_lb, hκ_half, hhalf_r, hκ_gt, hCA, hCB, hΔ_r, hΔ_eps, hε_le, hN_pos_all]
+    nlinarith only [hprod_lb, hκ_half, hhalf_r, hκ_gt, hκ_lt, hCA, hCB, hΔ_r, hΔ_eps, hε_le, hN_pos_all]
   -- Claim 2: Cannot have BOTH ≤ N / 2 (since a_N + b_N ≥ N and N ≥ 20, wait: if N even, a_N = b_N = N/2!
   -- Wait: if maxBelow A N ≤ N/2 and maxBelow B N ≤ N/2, then a_N + b_N = N forces a_N = N/2, b_N = N/2,
   -- AND in fact we will prove maxBelow ≤ (3/8 - δ₀) N < N/2, so BOTH ≤ N/2 is impossible immediately!)
@@ -1237,11 +1238,13 @@ theorem coarse_endpoint_bounds {A B : Set ℕ} (h : IsAlmostPerfect A B)
         have h2 : (1 - ε₁ / 200) * (y : ℝ) ≤ (y : ℝ) - (C_zh : ℝ) := by linarith
         have h3 : (2 - ε₁ / 100) * (count Y N : ℝ) * ((1 - ε₁ / 200) * (y : ℝ)) ≤
             (count Y N : ℝ) * (κ * ((y : ℝ) + (x : ℝ))) :=
-          le_trans (mul_le_mul h1 h2 (by nlinarith only [hε_sm, hy_nn])
-            (by nlinarith only [hε_sm, hY_pos])) hmul_ineq
+          le_trans (mul_le_mul h1 h2 (by nlinarith only [hε_sm, hy_nn]) h2Y_pos) hmul_ineq
         have h4 : (2 - ε₁ / 100) * (1 - ε₁ / 200) * (y : ℝ) ≤ κ * ((y : ℝ) + (x : ℝ)) := by
           nlinarith only [h3, hY_pos]
-        nlinarith only [h4, hε_sm, hε₁_pos, hy_nn]
+        have hcoef : 2 - ε₁ / 50 ≤ (2 - ε₁ / 100) * (1 - ε₁ / 200) := by nlinarith only [sq_nonneg ε₁]
+        have h5 : (2 - ε₁ / 50) * (y : ℝ) ≤ (2 - ε₁ / 100) * (1 - ε₁ / 200) * (y : ℝ) :=
+          mul_le_mul_of_nonneg_right hcoef hy_nn
+        linarith
       -- From (2 - ε₁/50) y ≤ κ (y + x):
       constructor
       · -- Show y < (4 - η) * x
