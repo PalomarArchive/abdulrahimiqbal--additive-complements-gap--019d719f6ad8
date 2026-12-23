@@ -641,7 +641,7 @@ lemma norm_aeval_F_poly_le {A B : Set ℕ} {n₀ N : ℕ}
 
 /-! ### Part 3: Step 2 (Gap Beyond `N`, `y = N + 1 + d`, and Approximate Doubling) -/
 
-set_option maxHeartbeats 800000 in
+set_option maxHeartbeats 1200000 in
 /-- **Step 2 (`step2_gap_and_y_bound`):**
 At any large level `N ≥ n₀` with `|Δ| ≤ Δ_max`, `C' ≤ C_max`, `maxBelow A N ≈ 2/3 N`,
 `maxBelow B N ≈ 1/3 N`, and `y := minAbove B N < (4 - η) * maxBelow B N`:
@@ -785,7 +785,10 @@ theorem step2_gap_and_y_bound {A B : Set ℕ} (h : IsAlmostPerfect A B)
       calc (y : ℝ) < (4 - η) * (bN : ℝ) := hy_est
         _ ≤ (4 - η) * ((1 / 3 + ε) * (N : ℝ)) := by nlinarith only [hb_hi, hη_le]
         _ = (4 / 3 - η / 3 + (4 - η) * ε) * (N : ℝ) := by ring
-        _ ≤ (4 / 3 - η / 6) * (N : ℝ) := by nlinarith only [hε_pos, hε_leη, hη, hη_le, hN_pos]
+        _ ≤ (4 / 3 - η / 6) * (N : ℝ) := by
+          have hcoeff : 4 / 3 - η / 3 + (4 - η) * ε ≤ 4 / 3 - η / 6 := by
+            nlinarith only [hε_pos, hε_leη, hη, hη_le]
+          nlinarith only [hcoeff, hN_pos]
     -- Every a ∈ A ∩ (N, 2N - aN - 1] has bN - N < y - a < N - aN!
     set A_mid := (Finset.Ioc N (2 * N - aN - 1)).filter (· ∈ A)
     set B_mid := (Finset.Ioc N (2 * N - aN - 1)).filter (· ∈ B)
@@ -1039,7 +1042,7 @@ theorem step2_gap_and_y_bound {A B : Set ℕ} (h : IsAlmostPerfect A B)
           refine Finset.sum_congr rfl fun j hj => ?_
           have hjle : j ≤ m := Nat.lt_succ_iff.mp (Finset.mem_range.mp hj)
           simp only [f, g₁, show j ≤ N by omega, true_and]
-          split_ifs <;> norm_num
+          split_ifs <;> first | norm_num | tauto
         rw [hrew]
         refine Finset.sum_bij (fun j _ => (j, y + (m - j))) ?_ ?_ ?_ ?_
         · intro j hj
@@ -1050,7 +1053,7 @@ theorem step2_gap_and_y_bound {A B : Set ℕ} (h : IsAlmostPerfect A B)
           simp only [Finset.mem_filter, Finset.mem_product, Finset.mem_range, Finset.mem_Icc] at hab ⊢
           refine ⟨a, ⟨by omega, hab.1.1.2, ?_⟩, Prod.ext rfl (by omega)⟩
           have : y + (m - a) = b := by omega
-          rwa [this]
+          rw [this]; exact hab.1.2.2
         · intro _ _; rfl
       have hEt_card := coeff_E_poly_eq_card A B N (y + m) (by omega)
       have htotal : ((((Finset.range (N + 1)).filter (· ∈ A)) ×ˢ
@@ -1146,7 +1149,7 @@ theorem step2_gap_and_y_bound {A B : Set ℕ} (h : IsAlmostPerfect A B)
             rw [abs_mul, abs_of_nonneg (coeff_E_poly_nonneg A B N _)]
             have hgj : |g j| ≤ 1 := by dsimp [g]; split_ifs <;> norm_num
             have hnn := coeff_E_poly_nonneg A B N (y + (t - j))
-            nlinarith
+            nlinarith only [hgj, hnn]
         _ = ∑ k ∈ Finset.range (t + 1), (E_poly A B N).coeff (y + k) := by
             refine Finset.sum_bij (fun j _ => t - j) ?_ ?_ ?_ ?_
             · intro j hj; exact Finset.mem_range.mpr (by have := Finset.mem_range.mp hj; omega)
@@ -1185,7 +1188,7 @@ theorem step2_gap_and_y_bound {A B : Set ℕ} (h : IsAlmostPerfect A B)
             refine Finset.sum_le_sum fun j _ => ?_
             rw [abs_mul]
             have hg1 : |g₁ j| ≤ 1 := by dsimp [g₁]; split_ifs <;> norm_num
-            nlinarith [abs_nonneg (p (t - j))]
+            nlinarith only [hg1, abs_nonneg (p (t - j))]
         _ = ∑ k ∈ Finset.range (t + 1), |p k| := by
             refine Finset.sum_bij (fun j _ => t - j) ?_ ?_ ?_ ?_
             · intro j hj; exact Finset.mem_range.mpr (by have := Finset.mem_range.mp hj; omega)
@@ -1216,7 +1219,7 @@ theorem step2_gap_and_y_bound {A B : Set ℕ} (h : IsAlmostPerfect A B)
         = |-(conv g etilde t + conv g₁ p t)| := by congr 1; ring
       _ = |conv g etilde t + conv g₁ p t| := abs_neg _
       _ ≤ |conv g etilde t| + |conv g₁ p t| := abs_add_le _ _
-      _ ≤ _ := by linarith
+      _ ≤ _ := by linarith only [hbg, hbp]
   exact ⟨hA_gap, hy_bound, hB_approx⟩
 
 /-! ### Part 4: Step 3 (Exact Polynomial Doubling & `K`-Fold Iteration) -/
