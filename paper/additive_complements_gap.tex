@@ -480,8 +480,8 @@ all $n \ge N_\kappa$. Since $A(n)B(n) \ge n + L(A, B)$ eventually, $1 \le \Lambd
 
 For $S \subseteq \Z_{\ge 0}$ and $N \ge 0$, write
 \[
-  \max_N S := \max(S \cap [0, N]), \qquad
-  \min_N^+ S := \min(S \cap (N, \infty)),
+  \max\nolimits_N S := \max(S \cap [0, N]), \qquad
+  \min\nolimits_N^+ S := \min(S \cap (N, \infty)),
 \]
 and abbreviate $a_N := \max_N A$, $b_N := \max_N B$.
 
@@ -542,7 +542,7 @@ $b_N \le N/2$ or $a_N \le N/2$ holds. Moreover, if $b_N \le N/2$, then
   \label{eq:coarse-bounds}
   \Bigl(\frac{1}{4} + \delta_0\Bigr) N < b_N < \Bigl(\frac{3}{8} - \delta_0\Bigr) N
   \qquad\text{and}\qquad
-  \min_N^+ B < (4 - \eta) b_N,
+  \min\nolimits_N^+ B < (4 - \eta) b_N,
 \end{equation}
 with the symmetric statement holding if $a_N \le N/2$.
 \end{proposition}
@@ -1165,6 +1165,7 @@ $\wrap(\theta) := \theta - 2\pi \lceil (\theta - \pi)/(2\pi) \rceil \in (-\pi, \
 
 \begin{lemma}[Uniform circular distance bound and finite pigeonhole shift]
 \label{lem:circle-pigeon}
+\leavevmode
 \begin{enumerate}
   \item For every $\theta \in \R$ and every $\alpha \in \C$,
         $|e^{i\theta} - \alpha| \ge |\wrap(\theta - \arg\alpha)| / \pi$.
@@ -1431,13 +1432,13 @@ The formalization is organized into six modular files mirroring the mathematical
 architecture of Sections~\ref{sec:prelim}--\ref{sec:step5}, summarized in
 Table~\ref{tab:modules}.
 
-\begin{table}[ht]
+\begin{table}[htbp]
 \centering
-\small
+\footnotesize
 \caption{Modular Lean~4 formalization architecture (\texttt{AdditiveComplementsGap}).}
 \label{tab:modules}
-\renewcommand{\arraystretch}{1.2}
-\begin{tabular}{@{}ll>{\raggedright\arraybackslash}p{8.4cm}@{}}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}ll>{\raggedright\arraybackslash}p{9.2cm}@{}}
 \toprule
 \textbf{Module} & \textbf{Paper} & \textbf{Key Formalized Theorems} \\
 \midrule
