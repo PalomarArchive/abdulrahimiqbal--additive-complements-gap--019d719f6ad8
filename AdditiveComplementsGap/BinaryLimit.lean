@@ -3,6 +3,7 @@ import Mathlib.MeasureTheory.Measure.Stieltjes
 import Mathlib.MeasureTheory.Measure.Prod
 import Mathlib.MeasureTheory.Integral.Prod
 import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
+import Mathlib.MeasureTheory.Integral.IntervalIntegral.Periodic
 import Mathlib.MeasureTheory.Integral.Bochner.Basic
 import Mathlib.MeasureTheory.Integral.DominatedConvergence
 import Mathlib.Topology.MetricSpace.Sequences
@@ -47,6 +48,12 @@ namespace AdditiveComplementsGap
 noncomputable section
 
 /-! ### Part 0: Elementary Interval-Integral Helpers -/
+
+private lemma not_countable_Ioo {a b : ℝ} (hab : a < b) : ¬ (Set.Ioo a b).Countable := by
+  intro hcnt
+  have h0 : volume (Set.Ioo a b) = 0 := hcnt.measure_zero volume
+  rw [Real.volume_Ioo] at h0
+  exact (ENNReal.ofReal_pos.mpr (sub_pos.mpr hab)).ne' h0
 
 private lemma intervalIntegrable_of_bound {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
     {f : ℝ → E} {a b : ℝ} (hmeas : AEStronglyMeasurable f volume)
@@ -269,7 +276,8 @@ theorem helly_diagonal_extraction
     intro q
     obtain ⟨n, rfl⟩ := he_surj q
     obtain ⟨⟨a, ha, hFa⟩, ⟨b, hb, hGb⟩⟩ := hbuild_spec n
-    exact ⟨⟨a, ha, hdiag_lim hFa⟩, ⟨b, hb, hdiag_lim hGb⟩⟩
+    exact ⟨⟨a, ha, hdiag_lim (u := fun j => Fj j (e n)) hFa⟩,
+           ⟨b, hb, hdiag_lim (u := fun j => Gj j (e n)) hGb⟩⟩
   let F₀ : ℚ → ℝ := fun q => Classical.choose (hq_lim q).1
   let G₀ : ℚ → ℝ := fun q => Classical.choose (hq_lim q).2
   have hF₀_lim : ∀ q : ℚ, Tendsto (fun n => Fj (ψ n) (q : ℝ)) atTop (nhds (F₀ q)) :=
@@ -302,9 +310,8 @@ theorem helly_diagonal_extraction
       (∀ q : ℚ, Tendsto (fun n => Hj (ψ n) (q : ℝ)) atTop (nhds (H₀ q))) →
       (∀ (x : ℝ) (q : ℚ), (q : ℝ) < x → H₀ q ≤ H x) →
       (∀ (x : ℝ) (q : ℚ), x < (q : ℝ) → H x ≤ H₀ q) →
-      (∀ (x : ℝ) (q : ℚ), (q : ℝ) < x → H (q : ℝ) ≤ H₀ q) →
       ∀ x, ContinuousAt H x → Tendsto (fun n => Hj (ψ n) x) atTop (nhds (H x)) := by
-    intro Hj H₀ H hHm hH₀_lim hge hle _ x hcont
+    intro Hj H₀ H hHm hH₀_lim hge hle x hcont
     rw [Metric.tendsto_atTop]
     intro ε hε
     rw [Metric.continuousAt_iff] at hcont
@@ -335,8 +342,8 @@ theorem helly_diagonal_extraction
   refine ⟨ψ, F, G, α, hψ_mono, hα_mem.1, hα_mem.2, hα_lim,
     hFp.2.1, hFp.2.2.1, hFp.2.2.2.1,
     hGp.2.1, hGp.2.2.1, hGp.2.2.2.1,
-    hconv_cont Fj F₀ F hFm hF₀_lim hFp.2.2.2.2.2.1 hFp.2.2.2.2.2.2 (fun _ _ _ => le_refl _),
-    hconv_cont Gj G₀ G hGm hG₀_lim hGp.2.2.2.2.2.1 hGp.2.2.2.2.2.2 (fun _ _ _ => le_refl _)⟩
+    hconv_cont Fj F₀ F hFm hF₀_lim hFp.2.2.2.2.2.1 hFp.2.2.2.2.2.2,
+    hconv_cont Gj G₀ G hGm hG₀_lim hGp.2.2.2.2.2.1 hGp.2.2.2.2.2.2⟩
 
 /-! ### Part 2: Stieltjes Measure Support & Fubini Integration by Parts -/
 
@@ -369,8 +376,9 @@ lemma stieltjes_measure_support {F : StieltjesFunction ℝ} {a b c : ℝ} (hab :
         linarith
     rw [hunion, measure_iUnion_null_iff]
     intro n
-    rw [StieltjesFunction.measure_Ioc, h0 _ (by have : (0 : ℝ) < 1 / ((n : ℝ) + 1) := by positivity; linarith),
-        h0 _ (by push_cast; linarith), sub_self, ENNReal.ofReal_zero]
+    rw [StieltjesFunction.measure_Ioc,
+        h0 (a - 1 / ((n : ℝ) + 1)) (by linarith [show (0 : ℝ) < 1 / ((n : ℝ) + 1) by positivity]),
+        h0 (a - ((n + 1 : ℕ) : ℝ)) (by push_cast; linarith), sub_self, ENNReal.ofReal_zero]
   have hIoi : F.measure (Set.Ioi b) = 0 := by
     have hunion : Set.Ioi b = ⋃ n : ℕ, Set.Ioc b (b + (n + 1 : ℕ)) := by
       ext x; simp only [Set.mem_Ioi, Set.mem_iUnion, Set.mem_Ioc]
@@ -388,7 +396,7 @@ lemma stieltjes_measure_support {F : StieltjesFunction ℝ} {a b c : ℝ} (hab :
     have hsplit : Set.Ioc (a - 1) y = Set.Ioo (a - 1) a ∪ Set.Icc a y := by
       ext x; simp only [Set.mem_Ioc, Set.mem_union, Set.mem_Ioo, Set.mem_Icc]
       constructor
-      · rintro ⟨h1', h2'⟩; rcases lt_or_le x a with h | h
+      · rintro ⟨h1', h2'⟩; rcases lt_or_ge x a with h | h
         · exact Or.inl ⟨h1', h⟩
         · exact Or.inr ⟨h, h2'⟩
       · rintro (⟨h1', h2'⟩ | ⟨h1', h2'⟩)
@@ -404,17 +412,19 @@ lemma stieltjes_measure_support {F : StieltjesFunction ℝ} {a b c : ℝ} (hab :
   have huniv : F.measure Set.univ = ENNReal.ofReal c := by
     have hpart : (Set.univ : Set ℝ) = Set.Iio a ∪ Set.Icc a b ∪ Set.Ioi b := by
       ext x; simp only [Set.mem_univ, Set.mem_union, Set.mem_Iio, Set.mem_Icc, Set.mem_Ioi, true_iff]
-      rcases lt_or_le x a with h | h
+      rcases lt_or_ge x a with h | h
       · exact Or.inl (Or.inl h)
       · rcases le_or_gt x b with h' | h'
         · exact Or.inl (Or.inr ⟨h, h'⟩)
         · exact Or.inr h'
     rw [hpart]
     have hd1 : Disjoint (Set.Iio a) (Set.Icc a b) := by
-      rw [Set.disjoint_left]; intro x h1' h2'; linarith [h2'.1]
+      rw [Set.disjoint_left]; intro x h1' h2'; linarith [Set.mem_Iio.mp h1', (Set.mem_Icc.mp h2').1]
     have hd2 : Disjoint (Set.Iio a ∪ Set.Icc a b) (Set.Ioi b) := by
       rw [Set.disjoint_left]; intro x h1' h2'
-      rcases h1' with h | h <;> linarith [h.2]
+      rcases h1' with h | h
+      · linarith [Set.mem_Iio.mp h, Set.mem_Ioi.mp h2']
+      · linarith [(Set.mem_Icc.mp h).2, Set.mem_Ioi.mp h2']
     rw [measure_union hd2 measurableSet_Ioi, measure_union hd1 measurableSet_Icc,
         hIio, hIoi, zero_add, add_zero, hIcc_y b ⟨le_of_lt hab, le_refl b⟩, h1 b (le_refl b)]
   exact ⟨hIio, hIoi, huniv, hIcc_y⟩
@@ -441,13 +451,13 @@ theorem fourierM_stieltjes_ibp {F : StieltjesFunction ℝ} {a b c : ℝ} (hab : 
     rw [this, measure_union_null hIio hIoi]
   -- Handle ξ = 0 directly
   rcases eq_or_ne ξ 0 with rfl | hξ
-  · simp [fourierM, huniv, ENNReal.toReal_ofReal hc]
+  · simp [fourierM, Measure.real_def, huniv, ENNReal.toReal_ofReal hc]
   -- For ξ ≠ 0, apply Fubini to f(x, y) = 1_{x ≤ y} * (-2π i ξ) * exp(-2π i ξ y) on [a, b] × [a, b]
   let g : ℝ → ℂ := fun y => -(2 * Real.pi * Complex.I * (ξ : ℂ)) *
     Complex.exp (-(2 * Real.pi * Complex.I * (ξ : ℂ) * (y : ℂ)))
   let Φ : ℝ × ℝ → ℂ := fun p => if p.1 ≤ p.2 then g p.2 else 0
   have hμ_eq : F.measure.restrict (Set.Icc a b) = F.measure :=
-    Measure.restrict_eq_self_of_ae_mem (by rw [ae_iff]; simpa using hcomp_null)
+    Measure.restrict_eq_self_of_ae_mem (by rw [ae_iff]; exact hcomp_null)
   -- Integrability of Φ on F.measure.prod (volume.restrict (Icc a b))
   have hΦ_meas : AEStronglyMeasurable Φ (F.measure.prod (volume.restrict (Set.Icc a b))) := by
     have hg_cont : Continuous g := by fun_prop
@@ -458,7 +468,7 @@ theorem fourierM_stieltjes_ibp {F : StieltjesFunction ℝ} {a b c : ℝ} (hab : 
     refine Integrable.of_bound hΦ_meas (2 * Real.pi * |ξ|) (Eventually.of_forall fun p => ?_)
     dsimp [Φ, g]
     split_ifs
-    · rw [norm_neg, norm_mul, norm_mul, norm_mul, norm_mul,
+    · rw [norm_mul, norm_neg, norm_mul, norm_mul, norm_mul,
           Complex.norm_ofNat, Complex.norm_real, Real.norm_of_nonneg (le_of_lt Real.pi_pos),
           Complex.norm_I, Complex.norm_real, Real.norm_eq_abs, mul_one]
       have hexp1 : ‖Complex.exp (-(2 * Real.pi * Complex.I * (ξ : ℂ) * (p.2 : ℂ)))‖ = 1 := by
@@ -467,7 +477,7 @@ theorem fourierM_stieltjes_ibp {F : StieltjesFunction ℝ} {a b c : ℝ} (hab : 
         rw [hrew, Complex.norm_exp_ofReal_mul_I]
       rw [hexp1, mul_one]
     · simp; positivity
-  have hfub := MeasureTheory.integral_integral_swap hΦ_int
+  have hfub := MeasureTheory.integral_integral_swap (f := fun x y => Φ (x, y)) hΦ_int
   -- Evaluate LHS of Fubini: ∫ x ∂F.measure, ∫ y in Icc a b, Φ (x, y)
   have hLHS : ∫ x, (∫ y, Φ (x, y) ∂volume.restrict (Set.Icc a b)) ∂F.measure =
       (c : ℂ) * Complex.exp (-(2 * Real.pi * Complex.I * (ξ : ℂ) * (b : ℂ))) - fourierM F.measure ξ := by
@@ -586,7 +596,7 @@ lemma integral_fejerK_eq_one {N : ℕ} (hN : 1 ≤ N) :
         intro j hj
         rw [integral_finset_sum']
         · rw [Finset.sum_eq_single j]
-          · simp
+          · simp; norm_num
           · intro l _ hne
             have hk : (j : ℤ) - (l : ℤ) ≠ 0 := by omega
             have h1 := integral_exp_int_eq_zero hk (-1 / 2)
@@ -722,7 +732,7 @@ theorem fejer_uniqueness {w : ℝ → ℝ} (hper : Function.Periodic w 1)
                 -(2 * Real.pi * Complex.I * (k : ℂ) * (x : ℂ)) + (-k : ℤ) * (2 * Real.pi * Complex.I) := by
               push_cast; ring
             rw [h1, Complex.exp_add, Complex.exp_int_mul_two_pi_mul_I, mul_one]
-          rw [hexp, hper x]
+          dsimp only; rw [hexp, hper x]
         have hper_int := hper_f.intervalIntegral_add_eq (y - 1 / 2) (-1 / 2)
         have hb1 : y - 1 / 2 + 1 = y + 1 / 2 := by ring
         have hb2 : (-1 / 2 : ℝ) + 1 = 1 / 2 := by ring
@@ -826,10 +836,11 @@ theorem fejer_uniqueness {w : ℝ → ℝ} (hper : Function.Periodic w 1)
             ≤ (1 / ((N : ℝ) * (Real.sin (Real.pi * δ)) ^ 2)) * (2 * M) :=
               mul_le_mul hK_le hdiff (abs_nonneg _) (by positivity)
           _ = (2 * M) / ((N : ℝ) * (Real.sin (Real.pi * δ)) ^ 2) := by ring
-      have h2 : 0 ≤ (ε / 2) * fejerK N t := by positivity [fejerK_nonneg N t]
+      have h2 : 0 ≤ (ε / 2) * fejerK N t := mul_nonneg (by positivity) (fejerK_nonneg N t)
       linarith
-  have hnorm_le := intervalIntegral.abs_integral_le_integral_abs (a := (-1 / 2 : ℝ)) (b := (1 / 2 : ℝ)) (by norm_num)
-    (f := fun t => fejerK N t * (w y - w (y - t)))
+  have hnorm_le : |∫ t in (-1 / 2 : ℝ)..(1 / 2 : ℝ), fejerK N t * (w y - w (y - t))| ≤
+      ∫ t in (-1 / 2 : ℝ)..(1 / 2 : ℝ), |fejerK N t * (w y - w (y - t))| :=
+    intervalIntegral.abs_integral_le_integral_abs (by norm_num)
   have hmono_int : ∫ t in (-1 / 2 : ℝ)..(1 / 2 : ℝ), |fejerK N t * (w y - w (y - t))| ≤
       ∫ t in (-1 / 2 : ℝ)..(1 / 2 : ℝ),
         ((ε / 2) * fejerK N t + (2 * M) / ((N : ℝ) * (Real.sin (Real.pi * δ)) ^ 2)) := by
@@ -842,15 +853,15 @@ theorem fejer_uniqueness {w : ℝ → ℝ} (hper : Function.Periodic w 1)
     rw [intervalIntegral.integral_add ((continuous_const.mul hK_cont).intervalIntegrable _ _)
         (continuous_const.intervalIntegrable _ _),
         intervalIntegral.integral_const_mul, integral_fejerK_eq_one hN1, mul_one,
-        intervalIntegral.integral_const]
-    norm_num
+        intervalIntegral.integral_const, smul_eq_mul]
+    ring
   have htail_le : (2 * M) / ((N : ℝ) * (Real.sin (Real.pi * δ)) ^ 2) ≤ ε / 2 := by
     have h1 : (4 * (M + 1)) / (ε * (Real.sin (Real.pi * δ)) ^ 2) < (N : ℝ) :=
       lt_of_le_of_lt (le_max_right _ _) hN_gt
     rw [div_lt_iff₀ (by positivity)] at h1
     rw [div_le_iff₀ (by positivity)]
     nlinarith
-  linarith
+  linarith only [hnorm_le, hmono_int, hrhs_eval, htail_le]
 
 /-! ### Part 4: Corollaries of Fejér Uniqueness (Symmetry & `1/d`-Periodicity) -/
 
@@ -884,6 +895,7 @@ lemma periodizeUnit_eq_on {f : ℝ → ℝ} {x : ℝ} (hlo : 0 ≤ x) (hhi : x <
   have hfl : ⌊x⌋ = 0 := Int.floor_eq_zero_iff.mpr ⟨hlo, hhi⟩
   rw [hfl]; simp
 
+set_option maxHeartbeats 400000 in
 /-- **Corollary 1:** Any probability `StieltjesFunction` `H` supported on `[-1/2, 1/2]`
 with `fourierM H.measure k = 0` for all `k ∈ ℤ \ {0}` satisfies `H x = x + 1/2` on `[-1/2, 1/2]`. -/
 lemma stieltjes_eq_lebesgue_of_fourier_zero {H : StieltjesFunction ℝ}
@@ -891,8 +903,8 @@ lemma stieltjes_eq_lebesgue_of_fourier_zero {H : StieltjesFunction ℝ}
     (hf : ∀ k : ℤ, k ≠ 0 → fourierM H.measure k = 0) :
     ∀ x ∈ Set.Icc (-1 / 2 : ℝ) (1 / 2 : ℝ), H x = x + 1 / 2 := by
   have hH_bdd : ∀ x, 0 ≤ H x ∧ H x ≤ 1 := fun x =>
-    ⟨by have := H.mono (show min x (-1) ≤ x from min_le_left _ _); rw [h0 _ (by linarith [min_le_right x (-1)])] at this; exact this,
-     by have := H.mono (show x ≤ max x 1 from le_max_left _ _); rw [h1 _ (by linarith [le_max_right x 1])] at this; exact this⟩
+    ⟨by have := H.mono (show min x (-1) ≤ x from min_le_left _ _); rw [h0 (min x (-1)) (by linarith [min_le_right x (-1)])] at this; exact this,
+     by have := H.mono (show x ≤ max x 1 from le_max_left _ _); rw [h1 (max x 1) (by linarith [le_max_right x 1])] at this; exact this⟩
   let c₀ : ℝ := ∫ x in (-1 / 2 : ℝ)..(1 / 2 : ℝ), (H x - (x + 1 / 2))
   let w : ℝ → ℝ := periodizeHalf (fun x => H x - (x + 1 / 2) - c₀)
   -- Check Fourier coefficients of w vanish for ALL k : ℤ!
@@ -908,11 +920,12 @@ lemma stieltjes_eq_lebesgue_of_fourier_zero {H : StieltjesFunction ℝ}
         rw [ae_iff]; simp
       filter_upwards [hne_pt] with x hx hmem
       rw [Set.uIoc_of_le (by norm_num : (-1 / 2 : ℝ) ≤ 1 / 2)] at hmem
+      dsimp only [w]
       rw [periodizeHalf_eq_on (le_of_lt hmem.1) (lt_of_le_of_ne hmem.2 hx)]
     rw [hcongr]
     rcases eq_or_ne k 0 with rfl | hk
     · -- k = 0: ∫ (H x - (x + 1/2) - c₀) = c₀ - c₀ = 0!
-      simp only [Int.cast_zero, mul_zero, neg_zero, Complex.exp_zero, one_mul]
+      simp only [Int.cast_zero, mul_zero, zero_mul, neg_zero, Complex.exp_zero, one_mul]
       rw [intervalIntegral.integral_ofReal]
       have hH_int : IntervalIntegrable (fun x => H x - (x + 1 / 2)) volume (-1 / 2) (1 / 2) :=
         (H.mono.intervalIntegrable).sub ((by fun_prop : Continuous _).intervalIntegrable _ _)
@@ -956,7 +969,7 @@ lemma stieltjes_eq_lebesgue_of_fourier_zero {H : StieltjesFunction ℝ}
         have heval : ∫ x in (-1 / 2 : ℝ)..(1 / 2 : ℝ),
             Complex.exp (α * (x : ℂ)) * ((x + 1 / 2 : ℝ) : ℂ) =
             Complex.exp (α * ((1 / 2 : ℝ) : ℂ)) / α := by
-          rw [hint_val, hper_e]; norm_num; ring
+          rw [hint_val, hper_e]; push_cast; ring
         have heq_int : ∫ x in (-1 / 2 : ℝ)..(1 / 2 : ℝ),
             Complex.exp (-(2 * Real.pi * Complex.I * (k : ℂ) * (x : ℂ))) * ((x + 1 / 2 : ℝ) : ℂ) =
             Complex.exp (α * ((1 / 2 : ℝ) : ℂ)) / α := by
@@ -971,7 +984,7 @@ lemma stieltjes_eq_lebesgue_of_fourier_zero {H : StieltjesFunction ℝ}
         have hdiff : (2 * Real.pi * Complex.I * (k : ℂ)) *
             ((∫ x in (-1 / 2 : ℝ)..(1 / 2 : ℝ), Complex.exp (-(2 * Real.pi * Complex.I * (k : ℂ) * (x : ℂ))) * (H x : ℂ)) -
              (∫ x in (-1 / 2 : ℝ)..(1 / 2 : ℝ), Complex.exp (-(2 * Real.pi * Complex.I * (k : ℂ) * (x : ℂ))) * ((x + 1 / 2 : ℝ) : ℂ))) = 0 := by
-          simp only [Complex.ofReal_one, one_mul] at hibp_H
+          simp only [Complex.ofReal_one, Complex.ofReal_intCast, one_mul] at hibp_H
           linear_combination hibp_H.symm - hibp_L.symm
         have hzero := (mul_eq_zero.mp hdiff).resolve_left hcoeff_ne
         have hH_int' : IntervalIntegrable (fun x => Complex.exp (-(2 * Real.pi * Complex.I * (k : ℂ) * (x : ℂ))) * (H x : ℂ)) volume (-1 / 2) (1 / 2) := by
@@ -989,7 +1002,7 @@ lemma stieltjes_eq_lebesgue_of_fourier_zero {H : StieltjesFunction ℝ}
       have hc0_int : ∫ x in (-1 / 2 : ℝ)..(1 / 2 : ℝ),
           Complex.exp (-(2 * Real.pi * Complex.I * (k : ℂ) * (x : ℂ))) * (c₀ : ℂ) = 0 := by
         rw [intervalIntegral.integral_mul_const]
-        have h1' := integral_exp_int_eq_zero (-k) (-1 / 2)
+        have h1' := integral_exp_int_eq_zero (k := -k) (neg_ne_zero.mpr hk) (-1 / 2)
         have h2' : (-1 / 2 : ℝ) + 1 = 1 / 2 := by ring
         rw [h2'] at h1'
         have h3' : ∫ t in (-1 / 2 : ℝ)..(1 / 2 : ℝ),
@@ -1024,8 +1037,8 @@ lemma stieltjes_eq_lebesgue_of_fourier_zero {H : StieltjesFunction ℝ}
   have hw_meas : Measurable w := by
     unfold w periodizeHalf
     have hfl : Measurable (fun x : ℝ => x - (⌊x + 1 / 2⌋ : ℝ)) :=
-      measurable_id.sub (Int.measurable_cast.comp (measurable_floor.comp (measurable_id.add measurable_const)))
-    exact ((H.mono.measurable.sub (by fun_prop)).sub measurable_const).comp hfl
+      measurable_id.sub ((measurable_from_top : Measurable ((↑) : ℤ → ℝ)).comp (measurable_floor.comp (measurable_id.add measurable_const)))
+    exact ((H.mono.measurable.sub (measurable_id.add measurable_const)).sub measurable_const).comp hfl
   have hw_bdd : ∀ x, |w x| ≤ 3 + |c₀| := by
     intro x; unfold w periodizeHalf
     have hfl1 := Int.floor_le (x + 1 / 2)
@@ -1050,14 +1063,14 @@ lemma stieltjes_eq_lebesgue_of_fourier_zero {H : StieltjesFunction ℝ}
     by_contra hall; push_neg at hall
     have hsub : Set.Ioo a b ⊆ {y : ℝ | ¬ ContinuousAt H y} := fun y hy => hall y hy
     have hcnt : (Set.Ioo a b).Countable := H.mono.countable_not_continuousAt.mono hsub
-    exact absurd hcnt (Cardinal.not_countable_real_Ioo hab)
+    exact absurd hcnt (not_countable_Ioo hab)
   have hH_eq_c : ∀ x ∈ Set.Ico (-1 / 2 : ℝ) (1 / 2 : ℝ), H x = x + 1 / 2 + c₀ := by
     intro x hx
     -- Approach x from the right by continuity points y_n ∈ (x, min(1/2, x + 1/(n+1)))!
     have hex : ∀ n : ℕ, ∃ y ∈ Set.Ioo x (min (1 / 2) (x + 1 / ((n : ℝ) + 1))), ContinuousAt H y := by
       intro n
       have hlt : x < min (1 / 2) (x + 1 / ((n : ℝ) + 1)) :=
-        lt_min hx.2 (by have : (0 : ℝ) < 1 / ((n : ℝ) + 1) := by positivity; linarith)
+        lt_min hx.2 (by linarith [show (0 : ℝ) < 1 / ((n : ℝ) + 1) by positivity])
       exact hcont_dense x _ hx.1 hlt (min_le_left _ _)
     let yn : ℕ → ℝ := fun n => Classical.choose (hex n)
     have hyn_mem : ∀ n, yn n ∈ Set.Ioo x (min (1 / 2) (x + 1 / ((n : ℝ) + 1))) :=
@@ -1110,6 +1123,7 @@ lemma stieltjes_eq_lebesgue_of_fourier_zero {H : StieltjesFunction ℝ}
   · rw [h1 (1 / 2) (le_refl _)]; norm_num
   · rw [hH_eq_c x ⟨hx.1, hlt⟩, hc₀_zero, add_zero]
 
+set_option maxHeartbeats 400000 in
 /-- **Corollary 2:** Two probability `StieltjesFunction`s supported strictly inside `[-a, a]`
 (`0 < a < 1/2`) with equal integer Fourier coefficients are identical everywhere. -/
 lemma stieltjes_eq_of_fourier_int_eq {F₁ F₂ : StieltjesFunction ℝ} {a : ℝ} (ha0 : 0 < a) (ha : a < 1 / 2)
@@ -1122,11 +1136,11 @@ lemma stieltjes_eq_of_fourier_int_eq {F₁ F₂ : StieltjesFunction ℝ} {a : �
   have h2_0' : ∀ x < -1 / 2, F₂ x = 0 := fun x hx => h2_0 x (by linarith)
   have h2_1' : ∀ x ≥ 1 / 2, F₂ x = 1 := fun x hx => h2_1 x (by linarith)
   have hF1_bdd : ∀ x, 0 ≤ F₁ x ∧ F₁ x ≤ 1 := fun x =>
-    ⟨by have := F₁.mono (show min x (-1) ≤ x from min_le_left _ _); rw [h1_0' _ (by linarith [min_le_right x (-1)])] at this; exact this,
-     by have := F₁.mono (show x ≤ max x 1 from le_max_left _ _); rw [h1_1' _ (by linarith [le_max_right x 1])] at this; exact this⟩
+    ⟨by have := F₁.mono (show min x (-1) ≤ x from min_le_left _ _); rw [h1_0' (min x (-1)) (by linarith [min_le_right x (-1)])] at this; exact this,
+     by have := F₁.mono (show x ≤ max x 1 from le_max_left _ _); rw [h1_1' (max x 1) (by linarith [le_max_right x 1])] at this; exact this⟩
   have hF2_bdd : ∀ x, 0 ≤ F₂ x ∧ F₂ x ≤ 1 := fun x =>
-    ⟨by have := F₂.mono (show min x (-1) ≤ x from min_le_left _ _); rw [h2_0' _ (by linarith [min_le_right x (-1)])] at this; exact this,
-     by have := F₂.mono (show x ≤ max x 1 from le_max_left _ _); rw [h2_1' _ (by linarith [le_max_right x 1])] at this; exact this⟩
+    ⟨by have := F₂.mono (show min x (-1) ≤ x from min_le_left _ _); rw [h2_0' (min x (-1)) (by linarith [min_le_right x (-1)])] at this; exact this,
+     by have := F₂.mono (show x ≤ max x 1 from le_max_left _ _); rw [h2_1' (max x 1) (by linarith [le_max_right x 1])] at this; exact this⟩
   let c₀ : ℝ := ∫ x in (-1 / 2 : ℝ)..(1 / 2 : ℝ), (F₁ x - F₂ x)
   let w : ℝ → ℝ := periodizeHalf (fun x => F₁ x - F₂ x - c₀)
   have hw_fourier : ∀ k : ℤ, ∫ x in (-1 / 2 : ℝ)..(1 / 2 : ℝ),
@@ -1140,10 +1154,11 @@ lemma stieltjes_eq_of_fourier_int_eq {F₁ F₂ : StieltjesFunction ℝ} {a : �
       have hne_pt : ∀ᵐ x ∂volume, x ≠ (1 / 2 : ℝ) := by rw [ae_iff]; simp
       filter_upwards [hne_pt] with x hx hmem
       rw [Set.uIoc_of_le (by norm_num : (-1 / 2 : ℝ) ≤ 1 / 2)] at hmem
+      dsimp only [w]
       rw [periodizeHalf_eq_on (le_of_lt hmem.1) (lt_of_le_of_ne hmem.2 hx)]
     rw [hcongr]
     rcases eq_or_ne k 0 with rfl | hk
-    · simp only [Int.cast_zero, mul_zero, neg_zero, Complex.exp_zero, one_mul]
+    · simp only [Int.cast_zero, mul_zero, zero_mul, neg_zero, Complex.exp_zero, one_mul]
       rw [intervalIntegral.integral_ofReal,
           intervalIntegral.integral_sub (F₁.mono.intervalIntegrable.sub F₂.mono.intervalIntegrable)
             (continuous_const.intervalIntegrable _ _)]
@@ -1160,6 +1175,7 @@ lemma stieltjes_eq_of_fourier_int_eq {F₁ F₂ : StieltjesFunction ℝ} {a : �
         have hmul : (2 * Real.pi * Complex.I * (k : ℂ)) *
             ((∫ x in (-1 / 2 : ℝ)..(1 / 2 : ℝ), Complex.exp (-(2 * Real.pi * Complex.I * (k : ℂ) * (x : ℂ))) * (F₁ x : ℂ)) -
              (∫ x in (-1 / 2 : ℝ)..(1 / 2 : ℝ), Complex.exp (-(2 * Real.pi * Complex.I * (k : ℂ) * (x : ℂ))) * (F₂ x : ℂ))) = 0 := by
+          simp only [Complex.ofReal_intCast] at hibp1 hibp2
           linear_combination (hf k) - hibp1 + hibp2
         exact (mul_eq_zero.mp hmul).resolve_left hcoeff_ne
       have hint1 : IntervalIntegrable (fun x => Complex.exp (-(2 * Real.pi * Complex.I * (k : ℂ) * (x : ℂ))) * (F₁ x : ℂ)) volume (-1 / 2) (1 / 2) := by
@@ -1181,7 +1197,7 @@ lemma stieltjes_eq_of_fourier_int_eq {F₁ F₂ : StieltjesFunction ℝ} {a : �
       have hc0_int : ∫ x in (-1 / 2 : ℝ)..(1 / 2 : ℝ),
           Complex.exp (-(2 * Real.pi * Complex.I * (k : ℂ) * (x : ℂ))) * (c₀ : ℂ) = 0 := by
         rw [intervalIntegral.integral_mul_const]
-        have h1' := integral_exp_int_eq_zero (-k) (-1 / 2)
+        have h1' := integral_exp_int_eq_zero (k := -k) (neg_ne_zero.mpr hk) (-1 / 2)
         have h2' : (-1 / 2 : ℝ) + 1 = 1 / 2 := by ring
         rw [h2'] at h1'
         have h3' : ∫ t in (-1 / 2 : ℝ)..(1 / 2 : ℝ),
@@ -1205,7 +1221,7 @@ lemma stieltjes_eq_of_fourier_int_eq {F₁ F₂ : StieltjesFunction ℝ} {a : �
   have hw_meas : Measurable w := by
     unfold w periodizeHalf
     have hfl : Measurable (fun x : ℝ => x - (⌊x + 1 / 2⌋ : ℝ)) :=
-      measurable_id.sub (Int.measurable_cast.comp (measurable_floor.comp (measurable_id.add measurable_const)))
+      measurable_id.sub ((measurable_from_top : Measurable ((↑) : ℤ → ℝ)).comp (measurable_floor.comp (measurable_id.add measurable_const)))
     exact ((F₁.mono.measurable.sub F₂.mono.measurable).sub measurable_const).comp hfl
   have hw_bdd : ∀ x, |w x| ≤ 2 + |c₀| := by
     intro x; unfold w periodizeHalf
@@ -1235,7 +1251,7 @@ lemma stieltjes_eq_of_fourier_int_eq {F₁ F₂ : StieltjesFunction ℝ} {a : �
       · exact Or.inr (hall y hy h1)
       · exact Or.inl h1
     have hcnt := (F₁.mono.countable_not_continuousAt.union F₂.mono.countable_not_continuousAt).mono hsub
-    exact absurd hcnt (Cardinal.not_countable_real_Ioo huv)
+    exact absurd hcnt (not_countable_Ioo huv)
   have hc₀_zero : c₀ = 0 := by
     obtain ⟨y, hy, hc1, hc2⟩ := hdense (-1 / 2) (-a) (le_refl _) (by linarith) (by linarith)
     have h := hcont_zero y ⟨hy.1, by linarith [hy.2]⟩ hc1 hc2
@@ -1243,12 +1259,12 @@ lemma stieltjes_eq_of_fourier_int_eq {F₁ F₂ : StieltjesFunction ℝ} {a : �
     exact h.symm
   -- Right-continuity gives F₁ x = F₂ x on [-1/2, 1/2), and outside [-1/2, 1/2) both are 0 or 1!
   intro x
-  rcases lt_or_le x (-1 / 2) with hlt | hge
+  rcases lt_or_ge x (-1 / 2) with hlt | hge
   · rw [h1_0' x hlt, h2_0' x hlt]
-  · rcases lt_or_le x (1 / 2) with hlt2 | hge2
+  · rcases lt_or_ge x (1 / 2) with hlt2 | hge2
     · have hex : ∀ n : ℕ, ∃ y ∈ Set.Ioo x (min (1 / 2) (x + 1 / ((n : ℝ) + 1))),
           ContinuousAt F₁ y ∧ ContinuousAt F₂ y := fun n =>
-        hdense x _ hge (lt_min hlt2 (by have : (0 : ℝ) < 1 / ((n : ℝ) + 1) := by positivity; linarith)) (min_le_left _ _)
+        hdense x _ hge (lt_min hlt2 (by linarith [show (0 : ℝ) < 1 / ((n : ℝ) + 1) by positivity])) (min_le_left _ _)
       let yn : ℕ → ℝ := fun n => Classical.choose (hex n)
       have hyn_mem := fun n => (Classical.choose_spec (hex n)).1
       have hyn_eq : ∀ n, F₁ (yn n) = F₂ (yn n) := fun n => by
@@ -1274,6 +1290,7 @@ lemma stieltjes_eq_of_fourier_int_eq {F₁ F₂ : StieltjesFunction ℝ} {a : �
       exact tendsto_nhds_unique hl1 hl2
     · rw [h1_1' x hge2, h2_1' x hge2]
 
+set_option maxHeartbeats 400000 in
 /-- **Corollary 3 (`1/d`-periodicity):** If `F : StieltjesFunction` is a probability CDF
 supported on `[0, 1]` and `fourierM F.measure k = 0` for every integer `k` not divisible by `d`
 (`d ≥ 2`), then `F (x + 1 / d) = F x + 1 / d` for all `x ∈ [0, 1 - 1 / d)`. -/
@@ -1283,8 +1300,8 @@ lemma stieltjes_periodic_of_fourier_dvd {F : StieltjesFunction ℝ} {d : ℕ} (h
     ∀ x ∈ Set.Ico (0 : ℝ) (1 - 1 / (d : ℝ)), F (x + 1 / (d : ℝ)) = F x + 1 / (d : ℝ) := by
   have hd_pos : (0 : ℝ) < (d : ℝ) := by exact_mod_cast (by omega : 0 < d)
   have hF_bdd : ∀ x, 0 ≤ F x ∧ F x ≤ 1 := fun x =>
-    ⟨by have := F.mono (show min x (-1) ≤ x from min_le_left _ _); rw [h0 _ (by linarith [min_le_right x (-1)])] at this; exact this,
-     by have := F.mono (show x ≤ max x 1 from le_max_left _ _); rw [h1 _ (by linarith [le_max_right x 1])] at this; exact this⟩
+    ⟨by have := F.mono (show min x (-1) ≤ x from min_le_left _ _); rw [h0 (min x (-1)) (by linarith [min_le_right x (-1)])] at this; exact this,
+     by have := F.mono (show x ≤ max x 1 from le_max_left _ _); rw [h1 (max x 1) (by linarith [le_max_right x 1])] at this; exact this⟩
   -- Define 1-periodic W(x) = periodizeUnit (fun t => F t - t) x, and w(x) = W(x + 1/d) - W(x)!
   let W : ℝ → ℝ := periodizeUnit (fun t => F t - t)
   let w : ℝ → ℝ := fun x => W (x + 1 / (d : ℝ)) - W x
@@ -1305,6 +1322,7 @@ lemma stieltjes_periodic_of_fourier_dvd {F : StieltjesFunction ℝ} {d : ℕ} (h
       have hne1 : ∀ᵐ x ∂volume, x ≠ (1 : ℝ) := by rw [ae_iff]; simp
       filter_upwards [hne1] with x hx hmem
       rw [Set.uIoc_of_le (by norm_num : (0 : ℝ) ≤ 1)] at hmem
+      dsimp only [W]
       rw [periodizeUnit_eq_on (le_of_lt hmem.1) (lt_of_le_of_ne hmem.2 hx)]
     rw [hcongr]
     have hibp := fourierM_stieltjes_ibp (F := F) (a := 0) (b := 1) (c := 1)
@@ -1327,15 +1345,15 @@ lemma stieltjes_periodic_of_fourier_dvd {F : StieltjesFunction ℝ} {d : ℕ} (h
         have htx : HasDerivAt (fun t : ℝ => (t : ℂ)) 1 x := Complex.ofRealCLM.hasDerivAt
         exact ((hexp.mul htx).div_const α |>.sub (hexp.div_const (α ^ 2))).congr_deriv (by field_simp [hα_ne]; ring)
       have heval := intervalIntegral.integral_eq_sub_of_hasDerivAt hderiv ((by fun_prop : Continuous _).intervalIntegrable _ _)
-      have hexp1 : Complex.exp (α * (1 : ℂ)) = 1 := by
-        have : α * (1 : ℂ) = (-k : ℤ) * (2 * Real.pi * Complex.I) := by dsimp [α]; push_cast; ring
+      have hexp1 : Complex.exp α = 1 := by
+        have : α = (-k : ℤ) * (2 * Real.pi * Complex.I) := by dsimp [α]; push_cast; ring
         rw [this, Complex.exp_int_mul_two_pi_mul_I]
       have hint_eq : ∫ x in (0 : ℝ)..(1 : ℝ), Complex.exp (α * (x : ℂ)) * (x : ℂ) = 1 / α := by
         rw [heval]; simp [hexp1]
       have hrew : ∫ x in (0 : ℝ)..(1 : ℝ),
           Complex.exp (-(2 * Real.pi * Complex.I * (k : ℂ) * (x : ℂ))) * (x : ℂ) = 1 / α := by
         simpa [α, neg_mul] using hint_eq
-      rw [hrew]; dsimp [α]; field_simp [hα_ne]; ring
+      rw [hrew]; dsimp [α]; field_simp [hα_ne]
     have hexp1 : Complex.exp (-(2 * Real.pi * Complex.I * (k : ℂ) * (1 : ℂ))) = 1 := by
       have : -(2 * Real.pi * Complex.I * (k : ℂ) * (1 : ℂ)) = (-k : ℤ) * (2 * Real.pi * Complex.I) := by push_cast; ring
       rw [this, Complex.exp_int_mul_two_pi_mul_I]
@@ -1354,7 +1372,7 @@ lemma stieltjes_periodic_of_fourier_dvd {F : StieltjesFunction ℝ} {d : ℕ} (h
       rw [← intervalIntegral.integral_sub hintF ((by fun_prop : Continuous _).intervalIntegrable _ _)]
       refine intervalIntegral.integral_congr fun x _ => ?_; push_cast; ring
     rw [hsplit, mul_sub, hint_x]
-    simp only [Complex.ofReal_one, one_mul, hexp1] at hibp
+    simp only [Complex.ofReal_one, Complex.ofReal_intCast, one_mul, hexp1] at hibp
     linear_combination -hibp
   -- Show ALL integer Fourier coefficients of w vanish!
   have hw_fourier : ∀ k : ℤ, ∫ x in (-1 / 2 : ℝ)..(1 / 2 : ℝ),
@@ -1369,7 +1387,7 @@ lemma stieltjes_periodic_of_fourier_dvd {F : StieltjesFunction ℝ} {d : ℕ} (h
         have h1' : -(2 * Real.pi * Complex.I * (k : ℂ) * ((x + 1 : ℝ) : ℂ)) =
             -(2 * Real.pi * Complex.I * (k : ℂ) * (x : ℂ)) + (-k : ℤ) * (2 * Real.pi * Complex.I) := by push_cast; ring
         rw [h1', Complex.exp_add, Complex.exp_int_mul_two_pi_mul_I, mul_one]
-      rw [hexp, hw_per x]
+      dsimp only; rw [hexp, hw_per x]
     have hshift0 := hper_f.intervalIntegral_add_eq (-1 / 2) 0
     have hb1 : (-1 / 2 : ℝ) + 1 = 1 / 2 := by ring
     have hb2 : (0 : ℝ) + 1 = 1 := by ring
@@ -1379,7 +1397,7 @@ lemma stieltjes_periodic_of_fourier_dvd {F : StieltjesFunction ℝ} {d : ℕ} (h
     -- ∫_0^1 e^{-2π i k x} W(x + 1/d) dx = e^{2π i k / d} ∫_0^1 e^{-2π i k x} W(x) dx!
     have hW_meas : Measurable W := by
       unfold W periodizeUnit
-      exact (F.mono.measurable.sub measurable_id).comp (measurable_id.sub (Int.measurable_cast.comp measurable_floor))
+      exact (F.mono.measurable.sub measurable_id).comp (measurable_id.sub ((measurable_from_top : Measurable ((↑) : ℤ → ℝ)).comp measurable_floor))
     have hW_int : ∀ s : ℝ, IntervalIntegrable (fun x : ℝ =>
         Complex.exp (-(2 * Real.pi * Complex.I * (k : ℂ) * (x : ℂ))) * (W (x + s) : ℂ)) volume 0 1 := by
       intro s
@@ -1422,7 +1440,7 @@ lemma stieltjes_periodic_of_fourier_dvd {F : StieltjesFunction ℝ} {d : ℕ} (h
             have h' : -(2 * Real.pi * Complex.I * (k : ℂ) * ((u + 1 : ℝ) : ℂ)) =
                 -(2 * Real.pi * Complex.I * (k : ℂ) * (u : ℂ)) + (-k : ℤ) * (2 * Real.pi * Complex.I) := by push_cast; ring
             rw [h', Complex.exp_add, Complex.exp_int_mul_two_pi_mul_I, mul_one]
-          rw [hexp, hW_per u]
+          dsimp only; rw [hexp, hW_per u]
         have hshift := hper_W.intervalIntegral_add_eq (0 + 1 / (d : ℝ)) 0
         have hb : (0 : ℝ) + 1 / (d : ℝ) + 1 = 1 + 1 / (d : ℝ) := by ring
         rw [hb, zero_add] at hshift
@@ -1455,14 +1473,14 @@ lemma stieltjes_periodic_of_fourier_dvd {F : StieltjesFunction ℝ} {d : ℕ} (h
   have hw_meas : Measurable w := by
     have hW_meas : Measurable W := by
       unfold W periodizeUnit
-      exact (F.mono.measurable.sub measurable_id).comp (measurable_id.sub (Int.measurable_cast.comp measurable_floor))
+      exact (F.mono.measurable.sub measurable_id).comp (measurable_id.sub ((measurable_from_top : Measurable ((↑) : ℤ → ℝ)).comp measurable_floor))
     exact (hW_meas.comp (measurable_id.add measurable_const)).sub hW_meas
   have hw_bdd : ∀ x, |w x| ≤ 4 := by
     intro x
     have hW_b : ∀ t, |W t| ≤ 2 := fun t => by
-      dsimp [W, periodizeUnit]
+      change |F (t - (⌊t⌋ : ℝ)) - (t - (⌊t⌋ : ℝ))| ≤ 2
       have hfl1 := Int.floor_le t; have hfl2 := Int.lt_floor_add_one t
-      have hb := hF_bdd (t - ⌊t⌋)
+      have hb := hF_bdd (t - (⌊t⌋ : ℝ))
       rw [abs_le]; constructor <;> linarith
     calc |W (x + 1 / (d : ℝ)) - W x| ≤ |W (x + 1 / (d : ℝ))| + |W x| := abs_sub _ _
       _ ≤ 2 + 2 := add_le_add (hW_b _) (hW_b _)
@@ -1475,16 +1493,17 @@ lemma stieltjes_periodic_of_fourier_dvd {F : StieltjesFunction ℝ} {d : ℕ} (h
       have hev : w =ᶠ[nhds y] (fun x => (F (x + 1 / (d : ℝ)) - (x + 1 / (d : ℝ))) - (F x - x)) := by
         filter_upwards [Ioo_mem_nhds hy.1 hy.2] with x hx
         dsimp [w, W]
-        rw [periodizeUnit_eq_on (by linarith [hx.1]) (by linarith [hx.2]),
-            periodizeUnit_eq_on (le_of_lt hx.1) (by linarith [hx.2, show 0 < 1 / (d : ℝ) by positivity])]
+        rw [periodizeUnit_eq_on (by linarith [hx.1, show (0 : ℝ) < 1 / (d : ℝ) by positivity]) (by linarith [hx.2]),
+            periodizeUnit_eq_on (le_of_lt hx.1) (by linarith [hx.2, show (0 : ℝ) < 1 / (d : ℝ) by positivity])]
       have hc_shift : ContinuousAt (fun x => F (x + 1 / (d : ℝ))) y :=
-        hc2.comp (continuousAt_id.add continuousAt_const)
+        ContinuousAt.comp (f := fun x : ℝ => x + 1 / (d : ℝ)) (g := (F : ℝ → ℝ))
+          hc2 (continuousAt_id.add continuousAt_const)
       exact (((hc_shift.sub (continuousAt_id.add continuousAt_const)).sub
         (hc1.sub continuousAt_id))).congr hev.symm
     have h0' := fejer_uniqueness hw_per (by norm_num) hw_bdd hw_meas hw_fourier y hw_cont
     dsimp [w, W] at h0'
-    rw [periodizeUnit_eq_on (by linarith [hy.1]) (by linarith [hy.2]),
-        periodizeUnit_eq_on (le_of_lt hy.1) (by linarith [hy.2, show 0 < 1 / (d : ℝ) by positivity])] at h0'
+    rw [periodizeUnit_eq_on (by linarith [hy.1, show (0 : ℝ) < 1 / (d : ℝ) by positivity]) (by linarith [hy.2]),
+        periodizeUnit_eq_on (le_of_lt hy.1) (by linarith [hy.2, show (0 : ℝ) < 1 / (d : ℝ) by positivity])] at h0'
     linarith
   -- Right-continuity extends from dense common continuity points to all of [0, 1 - 1/d)!
   intro x hx
@@ -1503,10 +1522,10 @@ lemma stieltjes_periodic_of_fourier_dvd {F : StieltjesFunction ℝ} {d : ℕ} (h
       by_cases h1' : ContinuousAt F y
       · exact Or.inr (hall y hy h1')
       · exact Or.inl h1'
-    exact absurd ((F.mono.countable_not_continuousAt.union hS₂_cnt).mono hsub) (Cardinal.not_countable_real_Ioo huv)
+    exact absurd ((F.mono.countable_not_continuousAt.union hS₂_cnt).mono hsub) (not_countable_Ioo huv)
   have hex : ∀ n : ℕ, ∃ y ∈ Set.Ioo x (min (1 - 1 / (d : ℝ)) (x + 1 / ((n : ℝ) + 1))),
       ContinuousAt F y ∧ ContinuousAt F (y + 1 / (d : ℝ)) := fun n =>
-    hdense x _ hx.1 (lt_min hx.2 (by have : (0 : ℝ) < 1 / ((n : ℝ) + 1) := by positivity; linarith)) (min_le_left _ _)
+    hdense x _ hx.1 (lt_min hx.2 (by linarith [show (0 : ℝ) < 1 / ((n : ℝ) + 1) by positivity])) (min_le_left _ _)
   let yn : ℕ → ℝ := fun n => Classical.choose (hex n)
   have hyn_mem := fun n => (Classical.choose_spec (hex n)).1
   have hyn_eq : ∀ n, F (yn n + 1 / (d : ℝ)) = F (yn n) + 1 / (d : ℝ) := fun n =>
@@ -1551,16 +1570,19 @@ lemma fourierM_convM {μ ν : Measure ℝ} [IsFiniteMeasure μ] [IsFiniteMeasure
       Complex.exp (-(2 * Real.pi * Complex.I * (ξ : ℂ) * (p.2 : ℂ))) := by
     intro p; rw [← Complex.exp_add]; congr 1; push_cast; ring
   simp_rw [hsplit]
-  exact MeasureTheory.integral_prod_mul _ _
+  exact MeasureTheory.integral_prod_mul
+    (f := fun x : ℝ => Complex.exp (-(2 * Real.pi * Complex.I * (ξ : ℂ) * (x : ℂ))))
+    (g := fun y : ℝ => Complex.exp (-(2 * Real.pi * Complex.I * (ξ : ℂ) * (y : ℂ))))
 
 /-- Right-shift of a `StieltjesFunction` by `s`: `x ↦ F (x + s)` (translates the measure by `-s`). -/
 def shiftStieltjes (F : StieltjesFunction ℝ) (s : ℝ) : StieltjesFunction ℝ where
   toFun x := F (x + s)
   mono' _ _ h := F.mono (by linarith)
   right_continuous' x :=
-    (F.right_continuous (x + s)).comp
+    ContinuousWithinAt.comp (f := fun t : ℝ => t + s) (g := (F : ℝ → ℝ))
+      (F.right_continuous (x + s))
       (continuousWithinAt_id.add continuousWithinAt_const)
-      (fun _ ht => by change x + s ≤ _ + s; linarith [show x ≤ _ from ht])
+      (fun t ht => by change x + s ≤ t + s; linarith [Set.mem_Ici.mp ht])
 
 lemma fourierM_shiftStieltjes {F : StieltjesFunction ℝ} {a b c : ℝ} (hab : a < b) (hc : 0 ≤ c)
     (h0 : ∀ x < a, F x = 0) (h1 : ∀ x ≥ b, F x = c) (s ξ : ℝ) :
@@ -1603,7 +1625,7 @@ lemma fourierM_revM {μ : Measure ℝ} [IsFiniteMeasure μ] (ξ : ℝ) :
   dsimp only
   rw [← Complex.exp_conj]
   congr 1
-  simp [Complex.conj_ofReal]
+  simp [Complex.conj_ofReal, map_ofNat]
   ring
 
 /-- Right-continuous CDF of a finite Borel measure on `ℝ` vanishing on `(-∞, a)`. -/
@@ -1625,7 +1647,7 @@ def cdfOfMeasure (μ : Measure ℝ) [IsFiniteMeasure μ] : StieltjesFunction ℝ
           rw [div_lt_iff₀ (by positivity)]
           have := (div_lt_iff₀ hδ).mp hn; nlinarith
         linarith [h n]
-      · intro ht n; have : (0 : ℝ) < 1 / ((n : ℝ) + 1) := by positivity; linarith
+      · intro ht n; linarith [show (0 : ℝ) < 1 / ((n : ℝ) + 1) by positivity]
     have hanti : Antitone (fun n : ℕ => Set.Iic (x + 1 / ((n : ℝ) + 1))) := by
       intro m n hmn t ht
       simp only [Set.mem_Iic] at ht ⊢
@@ -1649,7 +1671,7 @@ def cdfOfMeasure (μ : Measure ℝ) [IsFiniteMeasure μ] : StieltjesFunction ℝ
       ENNReal.toReal_mono (measure_ne_top μ _) (measure_mono (Set.Iic_subset_Iic.mpr (le_of_lt htN)))
     have h3 := hN N (le_refl N)
     rw [Real.dist_eq, abs_of_nonneg (by
-      exact sub_nonneg.mpr (ENNReal.toReal_mono (measure_ne_top μ _) (measure_mono (Set.Iic_subset_Iic.mpr (by positivity)))))] at h3
+      exact sub_nonneg.mpr (ENNReal.toReal_mono (measure_ne_top μ _) (measure_mono (Set.Iic_subset_Iic.mpr (by linarith [show (0 : ℝ) < 1 / ((N : ℝ) + 1) by positivity])))))] at h3
     rw [Real.dist_eq, abs_of_nonneg (by linarith)]
     linarith
 
@@ -1665,7 +1687,7 @@ lemma cdfOfMeasure_measure_eq {μ : Measure ℝ} [IsFiniteMeasure μ] {a : ℝ} 
     exact ⟨fun hv => by rcases le_or_gt x u with h | h; exact Or.inl h; exact Or.inr ⟨h, hv⟩,
            fun h => by rcases h with h | h; exact le_trans h (le_of_lt huv); exact h.2⟩
   have hdisj : Disjoint (Set.Iic u) (Set.Ioc u v) := by
-    rw [Set.disjoint_left]; intro x h1 h2; linarith [h1, h2.1]
+    rw [Set.disjoint_left]; intro x h1 h2; linarith [Set.mem_Iic.mp h1, (Set.mem_Ioc.mp h2).1]
   have hadd := measure_union hdisj measurableSet_Ioc (μ := μ)
   rw [← hsub] at hadd
   have hle : (μ (Set.Iic u)).toReal ≤ (μ (Set.Iic v)).toReal :=
@@ -1673,6 +1695,7 @@ lemma cdfOfMeasure_measure_eq {μ : Measure ℝ} [IsFiniteMeasure μ] {a : ℝ} 
   rw [hadd, ENNReal.toReal_add (measure_ne_top μ _) (measure_ne_top μ _),
       add_sub_cancel_left, ENNReal.ofReal_toReal (measure_ne_top μ _)]
 
+set_option maxHeartbeats 1600000 in
 /-- **Core 1-Step Binary Splitting Lemma (Pure Measure-Sum Proof, ZERO `rnDeriv`!):**
 Let `F, G : StieltjesFunction ℝ` be probability CDFs supported on `[0, 1]` with:
 * `fourierM F.measure ξ * fourierM G.measure ξ = ∫ t in 0..1, exp(-2π i ξ t)` for all `ξ : ℝ`,
@@ -1749,7 +1772,7 @@ theorem binary_splitting_step {F G : StieltjesFunction ℝ} {r_ν κ : ℝ}
   have hzero_int : ∀ k : ℤ, k ≠ 0 → fourierM Ft.measure k * fourierM Gt.measure k = 0 := by
     intro k hk
     rw [hconv_t (k : ℝ)]
-    have h1 := integral_exp_int_eq_zero (-k) (-1 / 2)
+    have h1 := integral_exp_int_eq_zero (k := -k) (neg_ne_zero.mpr hk) (-1 / 2)
     have h2 : (-1 / 2 : ℝ) + 1 = 1 / 2 := by ring
     rw [h2] at h1
     simpa [neg_mul, mul_neg] using h1
@@ -1780,10 +1803,13 @@ theorem binary_splitting_step {F G : StieltjesFunction ℝ} {r_ν κ : ℝ}
         rw [Complex.exp_sub, heq, div_self (Complex.exp_ne_zero _)]
       rw [Complex.exp_eq_one_iff] at h1
       obtain ⟨n, hn⟩ := h1
+      have hre : c * ((1 / 2 : ℝ) : ℂ) - c * ((-1 / 2 : ℝ) : ℂ) = ((-(2 * Real.pi * ξ) : ℝ) : ℂ) * Complex.I := by
+        dsimp [c]; push_cast; ring
+      have hrhs : (n : ℂ) * (2 * Real.pi * Complex.I) = (((n : ℝ) * (2 * Real.pi) : ℝ) : ℂ) * Complex.I := by
+        push_cast; ring
+      rw [hre, hrhs] at hn
       have hIm := congrArg Complex.im hn
-      dsimp [c] at hIm
-      simp [Complex.I_im, Complex.I_re] at hIm
-      have hpi_ne : (2 * Real.pi : ℝ) ≠ 0 := by positivity
+      simp only [Complex.mul_I_im, Complex.ofReal_re] at hIm
       have hξ_eq : ξ = ((-n : ℤ) : ℝ) := by
         push_cast; nlinarith [Real.pi_pos]
       have hn_ne : (-n : ℤ) ≠ 0 := by intro h; rw [h, Int.cast_zero] at hξ_eq; exact hξ0 hξ_eq
@@ -1848,7 +1874,7 @@ theorem binary_splitting_step {F G : StieltjesFunction ℝ} {r_ν κ : ℝ}
         rw [convM, Measure.map_apply (measurable_fst.add measurable_snd) MeasurableSet.univ,
             Set.preimage_univ, Measure.prod_univ, hFt_univ, hGt_univ]; simp
       have hc : (convM Ft.measure Gt.measure) (Set.Iic x)ᶜ = 0 :=
-        measure_mono_null (fun t ht => lt_of_le_of_lt hx (Set.mem_Ioi.mp (by simpa using ht))) hIoi
+        measure_mono_null (fun t ht => lt_of_le_of_lt hx (not_le.mp ht)) hIoi
       have hpart : (convM Ft.measure Gt.measure) (Set.Iic x) = 1 := by
         have := measure_add_measure_compl (μ := convM Ft.measure Gt.measure) measurableSet_Iic
         rw [hc, add_zero, htot] at this; exact this
@@ -1862,7 +1888,7 @@ theorem binary_splitting_step {F G : StieltjesFunction ℝ} {r_ν κ : ℝ}
     rw [StieltjesFunction.measure_Ioc, Measure.restrict_apply measurableSet_Ioc]
     -- Compare H v - H u with volume (Ioc u v ∩ Icc (-1/2) (1/2))!
     have hval : ∀ x, H x = max 0 (min 1 (x + 1 / 2)) := fun x => by
-      rcases lt_or_le x (-1 / 2) with h | h
+      rcases lt_or_ge x (-1 / 2) with h | h
       · rw [hH0 x h]; symm; rw [max_eq_left_iff]; exact le_trans (min_le_right _ _) (by linarith)
       · rcases le_or_gt x (1 / 2) with h2 | h2
         · rw [hH_eq x ⟨h, h2⟩]; rw [min_eq_right (by linarith), max_eq_right (by linarith)]
@@ -1919,7 +1945,7 @@ theorem binary_splitting_step {F G : StieltjesFunction ℝ} {r_ν κ : ℝ}
       rw [h1, h2]; ring
     · have hle0 : min v (1 / 2) - max u (-1 / 2) ≤ 0 := by linarith
       have hlhs0 : max 0 (min 1 (v + 1 / 2)) - max 0 (min 1 (u + 1 / 2)) = 0 := by
-        rcases lt_or_le v (-1 / 2) with hv | hv
+        rcases lt_or_ge v (-1 / 2) with hv | hv
         · have hu : u < -1 / 2 := lt_trans huv hv
           rw [min_eq_right (by linarith), max_eq_left (by linarith),
               min_eq_right (by linarith), max_eq_left (by linarith), sub_self]
@@ -1948,7 +1974,7 @@ theorem binary_splitting_step {F G : StieltjesFunction ℝ} {r_ν κ : ℝ}
             Set.preimage_univ, Measure.prod_univ, revM, Measure.map_apply measurable_neg MeasurableSet.univ,
             Set.preimage_univ, hFt_univ, hGt_univ]; simp
       have hc : (convM (revM Ft.measure) Gt.measure) (Set.Iic x)ᶜ = 0 :=
-        measure_mono_null (fun t ht => lt_of_le_of_lt hx (Set.mem_Ioi.mp (by simpa using ht))) hIoi
+        measure_mono_null (fun t ht => lt_of_le_of_lt hx (not_le.mp ht)) hIoi
       have hpart : (convM (revM Ft.measure) Gt.measure) (Set.Iic x) = 1 := by
         have := measure_add_measure_compl (μ := convM (revM Ft.measure) Gt.measure) measurableSet_Iic
         rw [hc, add_zero, htot] at this; exact this
@@ -2040,7 +2066,8 @@ theorem binary_splitting_step {F G : StieltjesFunction ℝ} {r_ν κ : ℝ}
           have hgt0 : (0 : ℝ) < ((k₁ - k₂ : ℤ) : ℝ) := by rw [hdiff]; positivity
           have hlt1 : ((k₁ - k₂ : ℤ) : ℝ) < 1 := by
             rw [hdiff, div_lt_one (by positivity)]; linarith
-          have h1' : (1 : ℤ) ≤ k₁ - k₂ := by have : (0 : ℤ) < k₁ - k₂ := by exact_mod_cast hgt0; omega
+          have h0' : (0 : ℤ) < k₁ - k₂ := by exact_mod_cast hgt0
+          have h1' : (1 : ℤ) ≤ k₁ - k₂ := by omega
           have h2' : (1 : ℝ) ≤ ((k₁ - k₂ : ℤ) : ℝ) := by exact_mod_cast h1'
           linarith
       let tn : ℕ → ℝ := fun n => Classical.choose (hex n)
@@ -2077,7 +2104,7 @@ theorem binary_splitting_step {F G : StieltjesFunction ℝ} {r_ν κ : ℝ}
         have htot : (revM Ft.measure) Set.univ = 1 := by
           rw [revM, Measure.map_apply measurable_neg MeasurableSet.univ, Set.preimage_univ, hFt_univ]; simp
         have hc : (revM Ft.measure) (Set.Iic x)ᶜ = 0 :=
-          measure_mono_null (fun t ht => lt_of_le_of_lt hx (Set.mem_Ioi.mp (by simpa using ht))) hrev_Ioi
+          measure_mono_null (fun t ht => lt_of_le_of_lt hx (not_le.mp ht)) hrev_Ioi
         have hpart : (revM Ft.measure) (Set.Iic x) = 1 := by
           have := measure_add_measure_compl (μ := revM Ft.measure) measurableSet_Iic
           rw [hc, add_zero, htot] at this; exact this
@@ -2107,7 +2134,7 @@ theorem binary_splitting_step {F G : StieltjesFunction ℝ} {r_ν κ : ℝ}
           rw [h1, h2] at hcomp
           rw [← hcomp]
           refine intervalIntegral.integral_congr fun t _ => ?_
-          rw [← Complex.exp_conj]; congr 1; simp [Complex.conj_ofReal]; ring
+          rw [← Complex.exp_conj]; congr 1; simp [Complex.conj_ofReal, map_ofNat]; ring
         rw [map_mul] at hprod_real
         have hF_conj : starRingEnd ℂ (fourierM Ft.measure ξ) = fourierM Ft.measure ξ :=
           Complex.conj_eq_iff_im.mpr (hsym_Ft.2 ξ)
@@ -2135,7 +2162,8 @@ theorem binary_splitting_step {F G : StieltjesFunction ℝ} {r_ν κ : ℝ}
             push_cast; rw [← hk₁, ← hk₂]; dsimp [t₁, t₂]; field_simp; ring
           have hgt0 : (0 : ℝ) < ((k₁ - k₂ : ℤ) : ℝ) := by rw [hdiff]; positivity
           have hlt1 : ((k₁ - k₂ : ℤ) : ℝ) < 1 := by rw [hdiff, div_lt_one (by positivity)]; linarith
-          have h1' : (1 : ℤ) ≤ k₁ - k₂ := by have : (0 : ℤ) < k₁ - k₂ := by exact_mod_cast hgt0; omega
+          have h0' : (0 : ℤ) < k₁ - k₂ := by exact_mod_cast hgt0
+          have h1' : (1 : ℤ) ≤ k₁ - k₂ := by omega
           have h2' : (1 : ℝ) ≤ ((k₁ - k₂ : ℤ) : ℝ) := by exact_mod_cast h1'
           linarith
       let tn : ℕ → ℝ := fun n => Classical.choose (hex n)
@@ -2310,7 +2338,7 @@ theorem binary_splitting_step {F G : StieltjesFunction ℝ} {r_ν κ : ℝ}
       -- Cleanly bound ∫ P ≥ ∫_{Ioc (1/4) a} P via `setIntegral_mono_set` on `Icc (-a) a`!
       have h1' : ∫ x in Set.Ioc (1 / 4 : ℝ) a, P x ∂Ft.measure ≤ ∫ x, P x ∂Ft.measure := by
         have hμ_eq : Ft.measure.restrict (Set.Icc (-a) a) = Ft.measure :=
-          Measure.restrict_eq_self_of_ae_mem (by rw [ae_iff]; simpa using hFt_comp)
+          Measure.restrict_eq_self_of_ae_mem (by rw [ae_iff]; exact hFt_comp)
         calc ∫ x in Set.Ioc (1 / 4 : ℝ) a, P x ∂Ft.measure
             ≤ ∫ x in Set.Icc (-a) a, P x ∂Ft.measure := by
               refine setIntegral_mono_set hP_int.integrableOn ?_ ?_
@@ -2412,7 +2440,7 @@ theorem binary_splitting_step {F G : StieltjesFunction ℝ} {r_ν κ : ℝ}
                   _ ≤ 1 + 1 := add_le_add (Real.abs_cos_le_one _) (Real.abs_cos_le_one _)
                   _ = 2 := by norm_num)
           have hμ_eq : Ft.measure.restrict (Set.Icc (-a) a) = Ft.measure :=
-            Measure.restrict_eq_self_of_ae_mem (by rw [ae_iff]; simpa using hFt_comp)
+            Measure.restrict_eq_self_of_ae_mem (by rw [ae_iff]; exact hFt_comp)
           calc _ = ∫ _x in Set.Ioc (1 / 4 : ℝ) a, (2 * Real.sin (3 * Real.pi * a) * Real.sin (Real.pi / 4)) ∂Ft.measure := by
                 rw [setIntegral_const, smul_eq_mul, mul_comm]
             _ ≤ ∫ x in Set.Ioc (1 / 4 : ℝ) a, (Real.cos (2 * Real.pi * x) - Real.cos (4 * Real.pi * x)) ∂Ft.measure := by
@@ -2443,14 +2471,14 @@ theorem binary_splitting_step {F G : StieltjesFunction ℝ} {r_ν κ : ℝ}
         have hpart : Set.Icc (-a) a = Set.Icc (-b) a ∪ Set.Ico (-a) (-b) := by
           ext x; simp only [Set.mem_Icc, Set.mem_union, Set.mem_Ico]
           constructor
-          · rintro ⟨h1', h2'⟩; rcases lt_or_le x (-b) with h | h
+          · rintro ⟨h1', h2'⟩; rcases lt_or_ge x (-b) with h | h
             · exact Or.inr ⟨h1', h⟩
             · exact Or.inl ⟨h, h2'⟩
           · rintro (⟨h1', h2'⟩ | ⟨h1', h2'⟩) <;> constructor <;> linarith
         have hdisj : Disjoint (Set.Icc (-b) a) (Set.Ico (-a) (-b)) := by
           rw [Set.disjoint_left]; intro x h1' h2'; linarith [h1'.1, h2'.2]
         have hμ_eq : Ft.measure.restrict (Set.Icc (-a) a) = Ft.measure :=
-          Measure.restrict_eq_self_of_ae_mem (by rw [ae_iff]; simpa using hFt_comp)
+          Measure.restrict_eq_self_of_ae_mem (by rw [ae_iff]; exact hFt_comp)
         rw [← hμ_eq, hpart, Measure.restrict_union hdisj measurableSet_Ico]
       let lam1 : Measure ℝ := convM μ₁ Gt.measure
       let lam2 : Measure ℝ := convM μ₂ Gt.measure
@@ -2458,11 +2486,11 @@ theorem binary_splitting_step {F G : StieltjesFunction ℝ} {r_ν κ : ℝ}
       haveI : IsFiniteMeasure μ₂ := by dsimp [μ₂]; infer_instance
       haveI : IsFiniteMeasure lam1 := by dsimp [lam1, convM]; infer_instance
       haveI : IsFiniteMeasure lam2 := by dsimp [lam2, convM]; infer_instance
-      have hλ_sum : lam1 + lam2 = volume.restrict (Set.Icc (-1 / 2 : ℝ) (1 / 2 : ℝ)) := by
+      have hlam_sum : lam1 + lam2 = volume.restrict (Set.Icc (-1 / 2 : ℝ) (1 / 2 : ℝ)) := by
         rw [← hconv_eq_vol, ← hμ_sum]
         dsimp [lam1, lam2, convM]
         rw [Measure.add_prod, Measure.map_add (measurable_fst.add measurable_snd)]
-      -- Supports: λ₁ supported on [-2b, 1/2], λ₂ supported on [-1/2, 0]!
+      -- Supports: lam1 supported on [-2b, 1/2], lam2 supported on [-1/2, 0]!
       have hlam1_supp : lam1 (Set.Icc (-2 * b) (1 / 2))ᶜ = 0 := by
         dsimp [lam1, convM]
         rw [Measure.map_apply (measurable_fst.add measurable_snd) measurableSet_Icc.compl]
@@ -2485,16 +2513,16 @@ theorem binary_splitting_step {F G : StieltjesFunction ℝ} {r_ν κ : ℝ}
         refine measure_mono_null hpre (measure_union_null ?_ ?_)
         · rw [Measure.prod_prod]; simp [μ₂, Measure.restrict_apply measurableSet_Ico.compl]
         · rw [Measure.prod_prod, hGt_comp, mul_zero]
-      -- λ₁ and λ₂ are both ≤ volume.restrict (Icc (-1/2) (1/2)), so singletons have measure 0, and λ₁|_(0, 1/2] = volume|_(0, 1/2]!
+      -- lam1 and lam2 are both ≤ volume.restrict (Icc (-1/2) (1/2)), so singletons have measure 0, and lam1|_(0, 1/2] = volume|_(0, 1/2]!
       have hlam1_le : lam1 ≤ volume.restrict (Set.Icc (-1 / 2 : ℝ) (1 / 2 : ℝ)) := by
-        rw [← hλ_sum]; exact Measure.le_add_right le_rfl
+        rw [← hlam_sum]; exact Measure.le_add_right le_rfl
       have hlam2_le : lam2 ≤ volume.restrict (Set.Icc (-1 / 2 : ℝ) (1 / 2 : ℝ)) := by
-        rw [← hλ_sum]; exact Measure.le_add_left le_rfl
+        rw [← hlam_sum]; exact Measure.le_add_left le_rfl
       have hlam1_pos : lam1.restrict (Set.Ioc (0 : ℝ) (1 / 2)) = volume.restrict (Set.Ioc (0 : ℝ) (1 / 2)) := by
         have h2_0 : lam2.restrict (Set.Ioc (0 : ℝ) (1 / 2)) = 0 := by
           rw [Measure.restrict_eq_zero]
           exact measure_mono_null (fun x hx => by simp [Set.mem_Icc]; right; exact hx.1) hlam2_supp
-        have hsum_r := congrArg (fun m : Measure ℝ => m.restrict (Set.Ioc (0 : ℝ) (1 / 2))) hλ_sum
+        have hsum_r := congrArg (fun m : Measure ℝ => m.restrict (Set.Ioc (0 : ℝ) (1 / 2))) hlam_sum
         rw [Measure.restrict_add, h2_0, add_zero, Measure.restrict_restrict measurableSet_Ioc] at hsum_r
         have hinter : Set.Ioc (0 : ℝ) (1 / 2) ∩ Set.Icc (-1 / 2 : ℝ) (1 / 2) = Set.Ioc (0 : ℝ) (1 / 2) :=
           Set.inter_eq_left.mpr fun x hx => ⟨by linarith [hx.1], hx.2⟩
@@ -2552,12 +2580,12 @@ theorem binary_splitting_step {F G : StieltjesFunction ℝ} {r_ν κ : ℝ}
           (∫ x in Set.Icc (-1 / 6) 0, (-Real.sin (6 * Real.pi * x)) ∂lam1) +
           (∫ x in Set.Ioc 0 (1 / 2), (-Real.sin (6 * Real.pi * x)) ∂lam1) := by
         have hμ_eq : lam1.restrict (Set.Icc (-2 * b) (1 / 2)) = lam1 :=
-          Measure.restrict_eq_self_of_ae_mem (by rw [ae_iff]; simpa using hlam1_supp)
+          Measure.restrict_eq_self_of_ae_mem (by rw [ae_iff]; exact hlam1_supp)
         have hpart : Set.Icc (-2 * b) (1 / 2) = (Set.Ico (-2 * b) (-1 / 6) ∪ Set.Icc (-1 / 6) 0) ∪ Set.Ioc 0 (1 / 2) := by
           ext x; simp only [Set.mem_Icc, Set.mem_union, Set.mem_Ico, Set.mem_Ioc]
           constructor
           · rintro ⟨h1', h2'⟩
-            rcases lt_or_le x (-1 / 6) with h | h
+            rcases lt_or_ge x (-1 / 6) with h | h
             · exact Or.inl (Or.inl ⟨h1', h⟩)
             · rcases le_or_gt x 0 with h' | h'
               · exact Or.inl (Or.inr ⟨h, h'⟩)
@@ -2574,12 +2602,12 @@ theorem binary_splitting_step {F G : StieltjesFunction ℝ} {r_ν κ : ℝ}
       have hsum_sixth : (∫ x in Set.Icc (-1 / 6) 0, (-Real.sin (6 * Real.pi * x)) ∂lam1) +
           (∫ x in Set.Icc (-1 / 6) 0, (-Real.sin (6 * Real.pi * x)) ∂lam2) = 1 / (3 * Real.pi) := by
         rw [← integral_add_measure (hsin_integrable _).integrableOn (hsin_integrable _).integrableOn,
-            ← Measure.restrict_add, hλ_sum, Measure.restrict_restrict measurableSet_Icc,
+            ← Measure.restrict_add, hlam_sum, Measure.restrict_restrict measurableSet_Icc,
             Set.inter_eq_left.mpr (fun x hx => ⟨by linarith [hx.1], by linarith [hx.2]⟩), hsin_int_sixth]
       have hsum_zero : (∫ x in Set.Icc (-1 / 6) 0, (-Real.sin (6 * Real.pi * x)) ∂lam2) +
           (∫ x in Set.Ico (-2 * b) (-1 / 6), (Real.sin (6 * Real.pi * x)) ∂lam1) = 0 := by
         have hpos_val : ∫ x in Set.Ioc 0 (1 / 2), (-Real.sin (6 * Real.pi * x)) ∂lam1 = -(1 / (3 * Real.pi)) := by
-          rw [← hsin_int_half]; congr 1
+          rw [hlam1_pos, hsin_int_half]
         rw [hpos_val] at hsplit_lam1
         have hneg : ∫ x in Set.Ico (-2 * b) (-1 / 6), (-Real.sin (6 * Real.pi * x)) ∂lam1 =
             -(∫ x in Set.Ico (-2 * b) (-1 / 6), Real.sin (6 * Real.pi * x) ∂lam1) := integral_neg _
@@ -2668,8 +2696,8 @@ theorem binary_splitting_step {F G : StieltjesFunction ℝ} {r_ν κ : ℝ}
             · exact Or.inr (by simp [Set.mem_Icc]; right; exact h)
           exact measure_mono_null hsub (measure_union_null hlam2_zero hlam2_supp)
         have h1_r : lam1.restrict (Set.Icc (-1 / 6 : ℝ) (1 / 2)) = lam1 :=
-          Measure.restrict_eq_self_of_ae_mem (by rw [ae_iff]; simpa using h1_supp)
-        have hsum_r := congrArg (fun m : Measure ℝ => m.restrict (Set.Icc (-1 / 6 : ℝ) (1 / 2))) hλ_sum
+          Measure.restrict_eq_self_of_ae_mem (by rw [ae_iff]; exact h1_supp)
+        have hsum_r := congrArg (fun m : Measure ℝ => m.restrict (Set.Icc (-1 / 6 : ℝ) (1 / 2))) hlam_sum
         rw [Measure.restrict_add, h1_r, h2_0, add_zero, Measure.restrict_restrict measurableSet_Icc,
             Set.inter_eq_left.mpr (fun x hx => ⟨by linarith [hx.1], hx.2⟩)] at hsum_r
         exact hsum_r
@@ -2787,7 +2815,7 @@ theorem binary_splitting_step {F G : StieltjesFunction ℝ} {r_ν κ : ℝ}
     -- Split Ft.measure E = Ft.measure (E ∩ Ico (-a) 0) + Ft.measure (E ∩ {0}) + Ft.measure (E ∩ Ioc 0 a)!
     have hFt_E : Ft.measure E = Ft.measure (E ∩ Set.Ico (-a) 0) + Ft.measure (E ∩ {0}) + Ft.measure (E ∩ Set.Ioc 0 a) := by
       have hμ_eq : Ft.measure.restrict (Set.Icc (-a) a) = Ft.measure :=
-        Measure.restrict_eq_self_of_ae_mem (by rw [ae_iff]; simpa using hFt_comp)
+        Measure.restrict_eq_self_of_ae_mem (by rw [ae_iff]; exact hFt_comp)
       have h1 : Ft.measure E = Ft.measure (E ∩ Set.Icc (-a) a) := by
         rw [← hμ_eq, Measure.restrict_apply hE]
       have hpart : E ∩ Set.Icc (-a) a = (E ∩ Set.Ico (-a) 0 ∪ E ∩ {0}) ∪ E ∩ Set.Ioc 0 a := by
@@ -2815,9 +2843,7 @@ theorem binary_splitting_step {F G : StieltjesFunction ℝ} {r_ν κ : ℝ}
     rw [hFt_E]; ring
   let lam : Measure ℝ := convM ρ Gt.measure
   haveI : IsFiniteMeasure lam := by dsimp [lam, convM]; infer_instance
-  have hλ_rev : revM lam = convM (revM ρ) Gt.measure := by
-    -- revM (convM ρ Gt) = convM (revM ρ) (revM Gt) = convM (revM ρ) Gt!
-    -- Wait: we only proved hsym_Ft (revM Ft = Ft) and hGt_real (Gt̂ is real), let's get revM Gt = Gt from Corollary 2 in 5 lines!
+  have hlam_rev : revM lam = convM (revM ρ) Gt.measure := by
     have hsym_Gt : revM Gt.measure = Gt.measure := by
       haveI : IsFiniteMeasure (revM Gt.measure) := by unfold revM; infer_instance
       have hrev_Iio : (revM Gt.measure) (Set.Iio (-b)) = 0 :=
@@ -2833,7 +2859,7 @@ theorem binary_splitting_step {F G : StieltjesFunction ℝ} {r_ν κ : ℝ}
         have htot : (revM Gt.measure) Set.univ = 1 := by
           rw [revM, Measure.map_apply measurable_neg MeasurableSet.univ, Set.preimage_univ, hGt_univ]; simp
         have hc : (revM Gt.measure) (Set.Iic x)ᶜ = 0 :=
-          measure_mono_null (fun t ht => lt_of_le_of_lt hx (Set.mem_Ioi.mp (by simpa using ht))) hrev_Ioi
+          measure_mono_null (fun t ht => lt_of_le_of_lt hx (not_le.mp ht)) hrev_Ioi
         have hpart : (revM Gt.measure) (Set.Iic x) = 1 := by
           have := measure_add_measure_compl (μ := revM Gt.measure) measurableSet_Iic
           rw [hc, add_zero, htot] at this; exact this
@@ -2852,8 +2878,8 @@ theorem binary_splitting_step {F G : StieltjesFunction ℝ} {r_ν κ : ℝ}
         Measure.map_prod_map _ _ measurable_neg measurable_neg]
     change Measure.map (fun p : ℝ × ℝ => p.1 + p.2) ((revM ρ).prod (revM Gt.measure)) = _
     rw [hsym_Gt]
-  have hλ_sum : lam + revM lam = (2 : ENNReal) • volume.restrict (Set.Icc (-1 / 2 : ℝ) (1 / 2)) := by
-    rw [hλ_rev, ← hconv_eq_vol]
+  have hlam_sum : lam + revM lam = (2 : ENNReal) • volume.restrict (Set.Icc (-1 / 2 : ℝ) (1 / 2)) := by
+    rw [hlam_rev, ← hconv_eq_vol]
     dsimp [lam, convM]
     rw [← Measure.map_add (measurable_fst.add measurable_snd), ← Measure.add_prod, hρ_sum,
         Measure.smul_prod, Measure.map_smul]
@@ -2865,7 +2891,7 @@ theorem binary_splitting_step {F G : StieltjesFunction ℝ} {r_ν κ : ℝ}
       ext x; simp only [Set.mem_inter_iff, Set.mem_compl_iff, Set.mem_Icc, Set.mem_Ioc, Set.mem_empty_iff_false, iff_false]
       rintro ⟨h1, h2, h3⟩; exact h1 ⟨le_of_lt h2, h3⟩
     simp [h0_not, hinter]
-  have hλ_supp : lam (Set.Icc (-b) (1 / 2))ᶜ = 0 := by
+  have hlam_supp : lam (Set.Icc (-b) (1 / 2))ᶜ = 0 := by
     dsimp [lam, convM]
     rw [Measure.map_apply (measurable_fst.add measurable_snd) measurableSet_Icc.compl]
     have hpre : (fun p : ℝ × ℝ => p.1 + p.2) ⁻¹' (Set.Icc (-b) (1 / 2))ᶜ ⊆
@@ -2876,13 +2902,10 @@ theorem binary_splitting_step {F G : StieltjesFunction ℝ} {r_ν κ : ℝ}
     refine measure_mono_null hpre (measure_union_null ?_ ?_)
     · rw [Measure.prod_prod, hρ_supp, zero_mul]
     · rw [Measure.prod_prod, hGt_comp, mul_zero]
-  have hλ_le : lam ≤ (2 : ENNReal) • volume.restrict (Set.Icc (-1 / 2 : ℝ) (1 / 2)) := by
-    rw [← hλ_sum]; exact Measure.le_add_right le_rfl
-  -- At ξ = 2: 0 = Im(fourierM λ 2) = ∫_{[-b, 1/2]} (-sin(4πx)) dλ!
-  -- Using λ + revM λ = 2 * L_{[-1/2, 1/2]} and oddness of sin(4πx):
-  -- ∫_{[0, 1/2]} (-sin 4πx) d(λ + revM λ) = 2 * ∫_0^{1/2} (-sin 4πx) dx = 0,
-  -- so ∫_{[-b, 0)} (-sin 4πx) dλ + ∫_{(0, b]} (-sin 4πx) d(revM λ) = 2 * ∫_{(0, b]} sin(4πy) d(revM λ)(y) = 0!!
-  have hλ_neg_zero : lam (Set.Ico (-b) 0) = 0 := by
+  have hlam_le : lam ≤ (2 : ENNReal) • volume.restrict (Set.Icc (-1 / 2 : ℝ) (1 / 2)) := by
+    rw [← hlam_sum]; exact Measure.le_add_right le_rfl
+  -- At ξ = 2: 0 = Im(fourierM lam 2) = ∫_{[-b, 1/2]} (-sin(4πx)) dlam!
+  have hlam_neg_zero : lam (Set.Ico (-b) 0) = 0 := by
     have hIm2 : ∫ x, (-Real.sin (4 * Real.pi * x)) ∂lam = 0 := by
       have hf2 : fourierM lam 2 = 0 := by dsimp [lam]; rw [fourierM_convM, hGt2_zero, mul_zero]
       have h := congrArg Complex.im hf2
@@ -2914,16 +2937,16 @@ theorem binary_splitting_step {F G : StieltjesFunction ℝ} {r_ν κ : ℝ}
         have : 4 * Real.pi * (1 / 2) = 2 * Real.pi := by ring
         rw [this, Real.cos_two_pi]
       rw [hcos2]; simp
-    -- Split ∫ (-sin 4πx) ∂λ = ∫_{Ico (-b) 0} + ∫_{Icc 0 (1/2)}, and on Icc 0 (1/2), λ + revM λ = 2 • vol!
-    have hsplit_λ : ∫ x, (-Real.sin (4 * Real.pi * x)) ∂lam =
+    -- Split ∫ (-sin 4πx) ∂lam = ∫_{Ico (-b) 0} + ∫_{Icc 0 (1/2)}, and on Icc 0 (1/2), lam + revM lam = 2 • vol!
+    have hsplit_lam : ∫ x, (-Real.sin (4 * Real.pi * x)) ∂lam =
         (∫ x in Set.Ico (-b) 0, (-Real.sin (4 * Real.pi * x)) ∂lam) +
         (∫ x in Set.Icc 0 (1 / 2), (-Real.sin (4 * Real.pi * x)) ∂lam) := by
       have hμ_eq : lam.restrict (Set.Icc (-b) (1 / 2)) = lam :=
-        Measure.restrict_eq_self_of_ae_mem (by rw [ae_iff]; simpa using hλ_supp)
+        Measure.restrict_eq_self_of_ae_mem (by rw [ae_iff]; exact hlam_supp)
       have hpart : Set.Icc (-b) (1 / 2) = Set.Ico (-b) 0 ∪ Set.Icc 0 (1 / 2) := by
         ext x; simp only [Set.mem_Icc, Set.mem_union, Set.mem_Ico]
         constructor
-        · rintro ⟨h1, h2⟩; rcases lt_or_le x 0 with h | h; exact Or.inl ⟨h1, h⟩; exact Or.inr ⟨h, h2⟩
+        · rintro ⟨h1, h2⟩; rcases lt_or_ge x 0 with h | h; exact Or.inl ⟨h1, h⟩; exact Or.inr ⟨h, h2⟩
         · rintro (⟨h1, h2⟩ | ⟨h1, h2⟩) <;> constructor <;> linarith
       have hd : Disjoint (Set.Ico (-b) 0) (Set.Icc 0 (1 / 2)) := by
         rw [Set.disjoint_left]; intro x h1 h2; linarith [h1.2, h2.1]
@@ -2932,9 +2955,9 @@ theorem binary_splitting_step {F G : StieltjesFunction ℝ} {r_ν κ : ℝ}
         (∫ x in Set.Icc 0 (1 / 2), (-Real.sin (4 * Real.pi * x)) ∂revM lam) = 0 := by
       haveI : IsFiniteMeasure (revM lam) := by unfold revM; infer_instance
       rw [← integral_add_measure (hsin4_int _).integrableOn (hsin4_int _).integrableOn,
-          ← Measure.restrict_add, hλ_sum, Measure.restrict_smul, Measure.restrict_restrict measurableSet_Icc,
+          ← Measure.restrict_add, hlam_sum, Measure.restrict_smul, Measure.restrict_restrict measurableSet_Icc,
           Set.inter_eq_left.mpr (fun x hx => ⟨by linarith [hx.1], hx.2⟩), integral_smul_measure, hvol0, smul_zero]
-    -- Show ∫_{Icc 0 (1/2)} (-sin 4πx) ∂(revM λ) = - ∫_{Ico (-b) 0} (-sin 4πx) ∂λ!
+    -- Show ∫_{Icc 0 (1/2)} (-sin 4πx) ∂(revM lam) = - ∫_{Ico (-b) 0} (-sin 4πx) ∂lam!
     have hrev_int : ∫ x in Set.Icc 0 (1 / 2), (-Real.sin (4 * Real.pi * x)) ∂revM lam =
         -(∫ x in Set.Ico (-b) 0, (-Real.sin (4 * Real.pi * x)) ∂lam) := by
       have hrev_supp : (revM lam) (Set.Icc (-1 / 2) b)ᶜ = 0 := by
@@ -2942,10 +2965,10 @@ theorem binary_splitting_step {F G : StieltjesFunction ℝ} {r_ν κ : ℝ}
         have hpre : Neg.neg ⁻¹' (Set.Icc (-1 / 2) b)ᶜ = (Set.Icc (-b) (1 / 2))ᶜ := by
           ext x; simp only [Set.mem_preimage, Set.mem_compl_iff, Set.mem_Icc]
           constructor <;> (intro h ⟨h1, h2⟩; exact h ⟨by linarith, by linarith⟩)
-        rw [hpre]; exact hλ_supp
-      -- Restrict revM λ on Icc 0 (1/2) to Ioc 0 b (since 0 has measure 0 and (b, 1/2] has measure 0)!
+        rw [hpre]; exact hlam_supp
+      -- Restrict revM lam on Icc 0 (1/2) to Ioc 0 b (since 0 has measure 0 and (b, 1/2] has measure 0)!
       have hpt0 : lam ({0} : Set ℝ) = 0 :=
-        le_antisymm (le_trans (hλ_le _) (by simp [Measure.smul_apply])) (zero_le _)
+        le_antisymm (le_trans (hlam_le _) (by simp [Measure.smul_apply])) (zero_le _)
       have hsub_eq : (revM lam).restrict (Set.Icc 0 (1 / 2)) = (revM lam).restrict (Set.Ioc 0 b) := by
         have hpart : Set.Icc (0 : ℝ) (1 / 2) = ({0} ∪ Set.Ioc 0 b) ∪ Set.Ioc b (1 / 2) := by
           ext x; simp only [Set.mem_Icc, Set.mem_union, Set.mem_singleton_iff, Set.mem_Ioc]
@@ -2960,11 +2983,19 @@ theorem binary_splitting_step {F G : StieltjesFunction ℝ} {r_ν κ : ℝ}
           rw [this]; exact hpt0
         have hhi : (revM lam) (Set.Ioc b (1 / 2)) = 0 :=
           measure_mono_null (fun x hx => by simp [Set.mem_Icc]; right; exact hx.1) hrev_supp
-        rw [hpart, Measure.restrict_union (by rw [Set.disjoint_left]; intro x h1 h2; rcases h1 with rfl | h1' <;> linarith [h1'.2, h2.1]) measurableSet_Ioc,
-            Measure.restrict_union (by rw [Set.disjoint_left]; intro x h1 h2; rw [Set.mem_singleton_iff.mp h1] at h2; linarith [h2.1]) measurableSet_Ioc,
+        have hd_out : Disjoint (({0} : Set ℝ) ∪ Set.Ioc 0 b) (Set.Ioc b (1 / 2)) := by
+          rw [Set.disjoint_left]; intro x h1 h2
+          rcases h1 with h1' | h1'
+          · rw [Set.mem_singleton_iff.mp h1'] at h2; linarith [h2.1]
+          · linarith [h1'.2, h2.1]
+        have hd_in : Disjoint ({0} : Set ℝ) (Set.Ioc 0 b) := by
+          rw [Set.disjoint_left]; intro x h1 h2
+          rw [Set.mem_singleton_iff.mp h1] at h2; linarith [h2.1]
+        rw [hpart, Measure.restrict_union hd_out measurableSet_Ioc,
+            Measure.restrict_union hd_in measurableSet_Ioc,
             Measure.restrict_eq_zero.mpr h0', Measure.restrict_eq_zero.mpr hhi, zero_add, add_zero]
       rw [hsub_eq]
-      -- Pull back ∫_{Ioc 0 b} (-sin 4πx) ∂(λ.map (-·)) = ∫_{Ico (-b) 0} (sin 4πx) ∂λ!
+      -- Pull back ∫_{Ioc 0 b} (-sin 4πx) ∂(lam.map (-·)) = ∫_{Ico (-b) 0} (sin 4πx) ∂lam!
       have hmap_r : (revM lam).restrict (Set.Ioc 0 b) = Measure.map (fun x : ℝ => -x) (lam.restrict (Set.Ico (-b) 0)) := by
         ext s hs
         rw [Measure.restrict_apply hs, revM, Measure.map_apply measurable_neg (hs.inter measurableSet_Ioc),
@@ -2975,7 +3006,7 @@ theorem binary_splitting_step {F G : StieltjesFunction ℝ} {r_ν κ : ℝ}
       refine setIntegral_congr_fun measurableSet_Ico fun x _ => ?_
       rw [mul_neg, Real.sin_neg]; ring
     have h2int0 : ∫ x in Set.Ico (-b) 0, (-Real.sin (4 * Real.pi * x)) ∂lam = 0 := by linarith
-    -- On Ico (-b) 0 ⊂ (-1/4, 0), -sin(4πx) = sin(4π(-x)) > 0 STRICTLY! Hence λ(Ico (-b) 0) = 0!
+    -- On Ico (-b) 0 ⊂ (-1/4, 0), -sin(4πx) = sin(4π(-x)) > 0 STRICTLY! Hence lam(Ico (-b) 0) = 0!
     have hae := (integral_eq_zero_iff_of_nonneg_ae (ae_restrict_of_forall_mem measurableSet_Ico fun x hx => by
       have h1 : Real.sin (4 * Real.pi * x) = -Real.sin (4 * Real.pi * (-x)) := by rw [← Real.sin_neg]; congr 1; ring
       have h2 := Real.sin_nonneg_of_nonneg_of_le_pi (x := 4 * Real.pi * (-x)) (by nlinarith [hx.2, Real.pi_pos]) (by nlinarith [hx.1, hb_hi, Real.pi_pos])
@@ -2989,44 +3020,44 @@ theorem binary_splitting_step {F G : StieltjesFunction ℝ} {r_ν κ : ℝ}
       linarith
     have := measure_mono_null hsub hae
     rwa [Measure.restrict_apply measurableSet_Ico, Set.inter_self] at this
-  -- Therefore λ = (2 : ENNReal) • volume.restrict (Icc 0 (1/2))!!
-  have hλ_eq_vol : lam = (2 : ENNReal) • volume.restrict (Set.Icc (0 : ℝ) (1 / 2)) := by
-    have hλ_supp0 : lam (Set.Icc (0 : ℝ) (1 / 2))ᶜ = 0 := by
+  -- Therefore lam = (2 : ENNReal) • volume.restrict (Icc 0 (1/2))!!
+  have hlam_eq_vol : lam = (2 : ENNReal) • volume.restrict (Set.Icc (0 : ℝ) (1 / 2)) := by
+    have hlam_supp0 : lam (Set.Icc (0 : ℝ) (1 / 2))ᶜ = 0 := by
       have hsub : (Set.Icc (0 : ℝ) (1 / 2))ᶜ ⊆ (Set.Icc (-b) (1 / 2))ᶜ ∪ Set.Ico (-b) 0 := by
         intro x hx; simp only [Set.mem_compl_iff, Set.mem_Icc, Set.mem_union, Set.mem_Ico] at hx ⊢
         by_cases h1 : -b ≤ x ∧ x ≤ 1 / 2
         · right; exact ⟨h1.1, by by_contra hge; push_neg at hge; exact hx ⟨hge, h1.2⟩⟩
         · left; exact h1
-      exact measure_mono_null hsub (measure_union_null hλ_supp hλ_neg_zero)
+      exact measure_mono_null hsub (measure_union_null hlam_supp hlam_neg_zero)
     have hrev_0 : (revM lam).restrict (Set.Icc (0 : ℝ) (1 / 2)) = 0 := by
       rw [Measure.restrict_eq_zero]
       have hpt0 : (revM lam) {0} = 0 := by
         rw [revM, Measure.map_apply measurable_neg (measurableSet_singleton 0)]
         have : Neg.neg ⁻¹' ({0} : Set ℝ) = {0} := by ext x; simp
-        rw [this]; exact le_antisymm (le_trans (hλ_le _) (by simp [Measure.smul_apply])) (zero_le _)
+        rw [this]; exact le_antisymm (le_trans (hlam_le _) (by simp [Measure.smul_apply])) (zero_le _)
       have hpos0 : (revM lam) (Set.Ioc (0 : ℝ) (1 / 2)) = 0 := by
         rw [revM, Measure.map_apply measurable_neg measurableSet_Ioc]
         have hpre : Neg.neg ⁻¹' Set.Ioc (0 : ℝ) (1 / 2) ⊆ (Set.Icc (0 : ℝ) (1 / 2))ᶜ := by
           intro x hx; simp only [Set.mem_preimage, Set.mem_Ioc, Set.mem_compl_iff, Set.mem_Icc] at hx ⊢
           intro h; linarith [h.1, hx.1]
-        exact measure_mono_null hpre hλ_supp0
+        exact measure_mono_null hpre hlam_supp0
       have hsub : Set.Icc (0 : ℝ) (1 / 2) ⊆ {0} ∪ Set.Ioc (0 : ℝ) (1 / 2) := by
         intro x hx; rcases eq_or_lt_of_le hx.1 with rfl | h1
         · exact Or.inl rfl
         · exact Or.inr ⟨h1, hx.2⟩
       exact measure_mono_null hsub (measure_union_null hpt0 hpos0)
-    have hλ_r : lam.restrict (Set.Icc (0 : ℝ) (1 / 2)) = lam :=
-      Measure.restrict_eq_self_of_ae_mem (by rw [ae_iff]; simpa using hλ_supp0)
-    have hsum_r := congrArg (fun m : Measure ℝ => m.restrict (Set.Icc (0 : ℝ) (1 / 2))) hλ_sum
-    rw [Measure.restrict_add, hλ_r, hrev_0, add_zero, Measure.restrict_smul,
+    have hlam_r : lam.restrict (Set.Icc (0 : ℝ) (1 / 2)) = lam :=
+      Measure.restrict_eq_self_of_ae_mem (by rw [ae_iff]; exact hlam_supp0)
+    have hsum_r := congrArg (fun m : Measure ℝ => m.restrict (Set.Icc (0 : ℝ) (1 / 2))) hlam_sum
+    rw [Measure.restrict_add, hlam_r, hrev_0, add_zero, Measure.restrict_smul,
         Measure.restrict_restrict measurableSet_Icc,
         Set.inter_eq_left.mpr (fun x hx => ⟨by linarith [hx.1], hx.2⟩)] at hsum_r
     exact hsum_r
-  -- For any integer k with Gt̂(k) = 0, 0 = fourierM λ k = 2 * ∫_0^{1/2} exp(-2π i k x) dx, forcing 2 ∣ k!
+  -- For any integer k with Gt̂(k) = 0, 0 = fourierM lam k = 2 * ∫_0^{1/2} exp(-2π i k x) dx, forcing 2 ∣ k!
   have h2_dvd : ∀ k : ℤ, fourierM Gt.measure k = 0 → (2 : ℤ) ∣ k := by
     intro k hGk
     have hf0 : fourierM lam (k : ℝ) = 0 := by dsimp [lam]; rw [fourierM_convM, hGk, mul_zero]
-    rw [hλ_eq_vol] at hf0
+    rw [hlam_eq_vol] at hf0
     unfold fourierM at hf0
     rw [integral_smul_measure, MeasureTheory.integral_Icc_eq_integral_Ioc,
         ← intervalIntegral.integral_of_le (by norm_num : (0 : ℝ) ≤ 1 / 2)] at hf0
@@ -3051,10 +3082,15 @@ theorem binary_splitting_step {F G : StieltjesFunction ℝ} {r_ν κ : ℝ}
         exact sub_eq_zero.mp hnum
       rw [Complex.exp_eq_one_iff] at hexp1
       obtain ⟨m, hm⟩ := hexp1
+      have hre : c * ((1 / 2 : ℝ) : ℂ) = ((-(Real.pi * (k : ℝ)) : ℝ) : ℂ) * Complex.I := by
+        dsimp [c]; push_cast; ring
+      have hrhs : (m : ℂ) * (2 * Real.pi * Complex.I) = (((m : ℝ) * (2 * Real.pi) : ℝ) : ℂ) * Complex.I := by
+        push_cast; ring
+      rw [hre, hrhs] at hm
       have hIm := congrArg Complex.im hm
-      dsimp [c] at hIm; simp [Complex.I_im, Complex.I_re] at hIm
+      simp only [Complex.mul_I_im, Complex.ofReal_re] at hIm
       have hk_r : (k : ℝ) = -2 * (m : ℝ) := by nlinarith [Real.pi_pos]
-      have hk_z : k = 2 * (-m) := by exact_mod_cast (by linarith : (k : ℝ) = ((2 * (-m) : ℤ) : ℝ))
+      have hk_z : k = 2 * (-m) := by exact_mod_cast (by push_cast; linarith : (k : ℝ) = ((2 * (-m) : ℤ) : ℝ))
       exact ⟨-m, hk_z⟩
   -- Apply Corollary 3 with d = 2!
   have hF_per2 := stieltjes_periodic_of_fourier_dvd (d := 2) (le_refl 2) hF0 hF1' fun k hnd => by
@@ -3065,9 +3101,11 @@ theorem binary_splitting_step {F G : StieltjesFunction ℝ} {r_ν κ : ℝ}
     rw [hFt_0] at hsh
     exact (mul_eq_zero.mp hsh.symm).resolve_left (Complex.exp_ne_zero _)
   intro x hx
-  have hx' : x ∈ Set.Ico (0 : ℝ) (1 - 1 / ((2 : ℕ) : ℝ)) := by push_cast; norm_num; exact hx
-  simpa using hF_per2 x hx'
+  have hx' : x ∈ Set.Ico (0 : ℝ) (1 - 1 / ((2 : ℕ) : ℝ)) := ⟨hx.1, by push_cast; linarith [hx.2]⟩
+  have h := hF_per2 x hx'
+  push_cast at h; exact h
 
+set_option maxHeartbeats 800000 in
 /-- **Dynamical Fixed-Point Rigidity (`binary_endpoint_eq_one_third`):**
 Iterating `binary_splitting_step` and rescaling by `2` yields `r_{k+1} = 1 - 2 r_k ∈ (1/4, 3/8)`
 for all `k : ℕ`, forcing `r_ν = 1 / 3`! -/
@@ -3114,16 +3152,18 @@ theorem binary_endpoint_eq_one_third {F G : StieltjesFunction ℝ} {r_ν κ : �
       { toFun := fun u => Gk (u / 2)
         mono' := fun _ _ h => Gk.mono (by linarith)
         right_continuous' := fun x =>
-          (Gk.right_continuous (x / 2)).comp (continuousWithinAt_id.div_const 2)
-            (fun _ ht => by change x / 2 ≤ _ / 2; linarith [show x ≤ _ from ht]) }
+          ContinuousWithinAt.comp (f := fun t : ℝ => t / 2) (g := (Gk : ℝ → ℝ))
+            (Gk.right_continuous (x / 2)) (continuousWithinAt_id.div_const 2)
+            (fun t ht => by change x / 2 ≤ t / 2; linarith [Set.mem_Ici.mp ht]) }
     let G1 : StieltjesFunction ℝ :=
       { toFun := fun u => min 1 (2 * Fk (u / 2))
         mono' := fun _ _ h => min_le_min_left 1 (mul_le_mul_of_nonneg_left (Fk.mono (by linarith)) (by norm_num))
         right_continuous' := fun x =>
           continuousWithinAt_const.min
             (continuousWithinAt_const.mul
-              ((Fk.right_continuous (x / 2)).comp (continuousWithinAt_id.div_const 2)
-                (fun _ ht => by change x / 2 ≤ _ / 2; linarith [show x ≤ _ from ht]))) }
+              (ContinuousWithinAt.comp (f := fun t : ℝ => t / 2) (g := (Fk : ℝ → ℝ))
+                (Fk.right_continuous (x / 2)) (continuousWithinAt_id.div_const 2)
+                (fun t ht => by change x / 2 ≤ t / 2; linarith [Set.mem_Ici.mp ht]))) }
     have hF1_0 : ∀ u < 0, F1 u = 0 := fun u hu => hGk0 (u / 2) (by linarith)
     have hF1_1 : ∀ u ≥ 1 - r1, F1 u = 1 := fun u hu => hGk1 (u / 2) (by dsimp [r1] at hu; linarith)
     have hF1_lt : ∀ u < 1 - r1, F1 u < 1 := fun u hu => hGk_lt (u / 2) (by dsimp [r1] at hu; linarith)
@@ -3140,7 +3180,7 @@ theorem binary_endpoint_eq_one_third {F G : StieltjesFunction ℝ} {r_ν κ : �
       linarith
     have hG1_lt : ∀ u < r1, G1 u < 1 := fun u hu => by
       dsimp [G1]
-      rcases lt_or_le u 0 with hu0 | hu0
+      rcases lt_or_ge u 0 with hu0 | hu0
       · rw [hFk0 (u / 2) (by linarith)]; norm_num
       · have h := hper (u / 2) ⟨by linarith, by dsimp [r1] at hu; linarith⟩
         have hlt := hFk_lt (u / 2 + 1 / 2) (by dsimp [r1] at hu; linarith)
@@ -3188,9 +3228,9 @@ theorem binary_endpoint_eq_one_third {F G : StieltjesFunction ℝ} {r_ν κ : �
                 ((-(4 * Real.pi * η * x) : ℝ) : ℂ) * Complex.I := by push_cast; ring
             rw [hrew, Complex.norm_exp_ofReal_mul_I, one_mul]
             have h0 := Gk.mono (show min x (-1) ≤ x from min_le_left _ _)
-            rw [hGk0 _ (by linarith [min_le_right x (-1)])] at h0
+            rw [hGk0 (min x (-1)) (by linarith [min_le_right x (-1)])] at h0
             have h1 := Gk.mono (show x ≤ max x 1 from le_max_left _ _)
-            rw [hGk1' _ (by linarith [le_max_right x 1])] at h1
+            rw [hGk1' (max x 1) (by linarith [le_max_right x 1])] at h1
             rw [abs_of_nonneg h0]; exact h1
           have hint2 : IntervalIntegrable (fun y => Complex.exp (-(2 * Real.pi * Complex.I * ((2 * η : ℝ) : ℂ) * (y : ℂ))) * (Gk y : ℂ)) volume (1 / 2) 1 := by
             refine ((by fun_prop : Continuous (fun y : ℝ => Complex.exp (-(2 * Real.pi * Complex.I * ((2 * η : ℝ) : ℂ) * (y : ℂ))))).intervalIntegrable (1 / 2) 1).congr_ae ?_
@@ -3246,7 +3286,7 @@ theorem binary_endpoint_eq_one_third {F G : StieltjesFunction ℝ} {r_ν κ : �
             have hone_e : c * (1 : ℂ) = -(2 * Real.pi * Complex.I * ((2 * η : ℝ) : ℂ) * (1 : ℂ)) := by
               dsimp [c]; ring
             rw [hhalf_e, hone_e]; ring
-        rw [hsub1, hsub2]; simp; ring
+        rw [hsub1, hsub2]; push_cast; ring
       have hF_scale : ∀ η : ℝ, fourierM Fk.measure (2 * η) =
           ((1 + Complex.exp (-(2 * Real.pi * Complex.I * (η : ℂ)))) / 2) * fourierM G1.measure η := fun η => by
         rw [fourierM_stieltjes_ibp (by norm_num : (0 : ℝ) < 1) (by norm_num) hFk0 hFk1' (2 * η),
@@ -3262,9 +3302,9 @@ theorem binary_endpoint_eq_one_third {F G : StieltjesFunction ℝ} {r_ν κ : �
               ((-(4 * Real.pi * η * x) : ℝ) : ℂ) * Complex.I := by push_cast; ring
           rw [hrew, Complex.norm_exp_ofReal_mul_I, one_mul]
           have h0 := Fk.mono (show min x (-1) ≤ x from min_le_left _ _)
-          rw [hFk0 _ (by linarith [min_le_right x (-1)])] at h0
+          rw [hFk0 (min x (-1)) (by linarith [min_le_right x (-1)])] at h0
           have h1 := Fk.mono (show x ≤ max x 1 from le_max_left _ _)
-          rw [hFk1' _ (by linarith [le_max_right x 1])] at h1
+          rw [hFk1' (max x 1) (by linarith [le_max_right x 1])] at h1
           rw [abs_of_nonneg h0]; exact h1
         rw [← intervalIntegral.integral_add_adjacent_intervals (hintFk 0 (1 / 2)) (hintFk (1 / 2) 1)]
         have hsecond : ∫ y in (1 / 2 : ℝ)..(1 : ℝ),
@@ -3302,7 +3342,7 @@ theorem binary_endpoint_eq_one_third {F G : StieltjesFunction ℝ} {r_ν κ : �
         rw [hsecond]
         -- On [0, 1/2), 2 * Fk(y) = G1(2y) (since Fk(y) ≤ Fk(r1/2) = 1/2 for y < 1/2? Wait: Fk(1/2^-) = 1/2, so for ALL y ∈ (0, 1/2), 2 * Fk(y) ≤ 1, hence G1(2y) = 2 * Fk(y)!)
         have hFk_half_le : ∀ y < 1 / 2, 2 * Fk y ≤ 1 := fun y hy => by
-          rcases lt_or_le y 0 with hy0 | hy0
+          rcases lt_or_ge y 0 with hy0 | hy0
           · rw [hFk0 y hy0]; norm_num
           · have h := hper y ⟨hy0, hy⟩
             have hle1 : Fk (y + 1 / 2) ≤ 1 := by
@@ -3481,11 +3521,17 @@ theorem binary_endpoint_eq_one_third {F G : StieltjesFunction ℝ} {r_ν κ : �
           have hexp1 : Complex.exp (-(2 * Real.pi * Complex.I * (δ : ℂ))) = 1 := by linear_combination -hmul
           rw [Complex.exp_eq_one_iff] at hexp1
           obtain ⟨m, hm⟩ := hexp1
+          have hre : -(2 * Real.pi * Complex.I * (δ : ℂ)) = ((-(2 * Real.pi * δ) : ℝ) : ℂ) * Complex.I := by
+            push_cast; ring
+          have hrhs : (m : ℂ) * (2 * Real.pi * Complex.I) = (((m : ℝ) * (2 * Real.pi) : ℝ) : ℂ) * Complex.I := by
+            push_cast; ring
+          rw [hre, hrhs] at hm
           have hIm := congrArg Complex.im hm
-          simp [Complex.I_im, Complex.I_re] at hIm
+          simp only [Complex.mul_I_im, Complex.ofReal_re] at hIm
           have hm_eq : (m : ℝ) = -δ := by nlinarith [Real.pi_pos]
           have hδ_lt : 0 < δ ∧ δ < 1 := ⟨by dsimp [δ]; positivity, by dsimp [δ]; rw [div_lt_one (by positivity)]; linarith⟩
-          have hm_neg : (m : ℤ) ≤ -1 := by have : (m : ℝ) < 0 := by linarith; have : m < 0 := by exact_mod_cast this; omega
+          have hm_lt0 : m < 0 := by exact_mod_cast (show (m : ℝ) < 0 by linarith)
+          have hm_neg : (m : ℤ) ≤ -1 := by omega
           have : (m : ℝ) ≤ -1 := by exact_mod_cast hm_neg
           linarith
       let tn : ℕ → ℝ := fun n => Classical.choose (hex n)
@@ -3533,7 +3579,7 @@ lemma empiricalCDF_mono {S : Set ℕ} {N : ℕ} (h0 : 0 ∈ S) : Monotone (empir
     have hfl : ⌊x * (N : ℝ)⌋₊ ≤ N := Nat.floor_le_of_le (by nlinarith)
     exact_mod_cast count_mono S hfl
   · gcongr
-    exact Nat.floor_mono (mul_le_mul_of_nonneg_right hxy (Nat.cast_nonneg N))
+    exact count_mono S (Nat.floor_mono (mul_le_mul_of_nonneg_right hxy (Nat.cast_nonneg N)))
 
 lemma empiricalCDF_bounds {S : Set ℕ} {N : ℕ} (h0 : 0 ∈ S) (x : ℝ) :
     0 ≤ empiricalCDF S N x ∧ empiricalCDF S N x ≤ 1 := by
@@ -3692,7 +3738,10 @@ lemma empiricalCDF_fourier_sum {S : Set ℕ} {N : ℕ} (h0 : 0 ∈ S) (hN : 1 �
       rw [hrew]
       have hneg_c : (2 * Real.pi * Complex.I * (ξ : ℂ)) = -c := by dsimp [c]; ring
       rw [hneg_c, neg_mul, mul_div_cancel₀ _ hc_ne]
-      dsimp [c]; push_cast; ring
+      have he1 : c * (1 : ℂ) = -(2 * Real.pi * Complex.I * (ξ : ℂ)) := by dsimp [c]; ring
+      have he2 : c * (((a : ℝ) / (N : ℝ) : ℝ) : ℂ) = -(2 * Real.pi * Complex.I * (ξ : ℂ) * ((a : ℝ) / (N : ℝ) : ℂ)) := by
+        dsimp [c]; push_cast; ring
+      rw [he1, he2]; ring
   have hmul_sum : (2 * Real.pi * Complex.I * (ξ : ℂ)) *
       ((1 / (count S N : ℂ)) * ∑ a ∈ (Finset.range (N + 1)).filter (· ∈ S),
         ∫ y in (0 : ℝ)..(1 : ℝ),
@@ -3711,6 +3760,7 @@ lemma empiricalCDF_fourier_sum {S : Set ℕ} {N : ℕ} (h0 : 0 ∈ S) (hN : 1 �
       Complex.exp (-(2 * Real.pi * Complex.I * (ξ : ℂ))) by field_simp [hS_ne]]
   ring
 
+set_option maxHeartbeats 1600000 in
 /-- **Step 1 Main Theorem (`exact_endpoint_asymptotics`):**
 Let `A, B ⊆ ℕ` be infinite almost perfect additive complements with `0 ∈ A ∩ B`,
 `L = minExcess A B`, and `upperRatio A B < 8 / 5`. Then for every `ε > 0`, there exists
@@ -3775,10 +3825,10 @@ theorem exact_endpoint_asymptotics {A B : Set ℕ} (h : IsAlmostPerfect A B)
     exact le_trans h0' (hNseq_mono.monotone (Nat.zero_le j))
   have hNseq_spec : ∀ j,
       (count A (Nseq j) * count B (Nseq j) : ℤ) - Nseq j = L ∧
-      ¬ (|(maxBelow A (Nseq j) : ℝ) - (2 / 3 : ℝ) * (Nseq j)| < ε * (Nseq j) ∧
-         |(maxBelow B (Nseq j) : ℝ) - (1 / 3 : ℝ) * (Nseq j)| < ε * (Nseq j)) ∧
-      ¬ (|(maxBelow B (Nseq j) : ℝ) - (2 / 3 : ℝ) * (Nseq j)| < ε * (Nseq j) ∧
-         |(maxBelow A (Nseq j) : ℝ) - (1 / 3 : ℝ) * (Nseq j)| < ε * (Nseq j)) := by
+      ¬ (|(maxBelow A (Nseq j) : ℝ) - (2 / 3 : ℝ) * (Nseq j : ℝ)| < ε * (Nseq j : ℝ) ∧
+         |(maxBelow B (Nseq j) : ℝ) - (1 / 3 : ℝ) * (Nseq j : ℝ)| < ε * (Nseq j : ℝ)) ∧
+      ¬ (|(maxBelow B (Nseq j) : ℝ) - (2 / 3 : ℝ) * (Nseq j : ℝ)| < ε * (Nseq j : ℝ) ∧
+         |(maxBelow A (Nseq j) : ℝ) - (1 / 3 : ℝ) * (Nseq j : ℝ)| < ε * (Nseq j : ℝ)) := by
     intro j
     cases j with
     | zero =>
@@ -3811,8 +3861,8 @@ theorem exact_endpoint_asymptotics {A B : Set ℕ} (h : IsAlmostPerfect A B)
       (∀ j, crossing X Y (Mseq j) ≤ C_const) →
       (∀ j, (1 / 4 + δ₀) * (Mseq j : ℝ) < (maxBelow Y (Mseq j) : ℝ) ∧
             (maxBelow Y (Mseq j) : ℝ) < (3 / 8 - δ₀) * (Mseq j : ℝ)) →
-      (∀ j, ¬ (|(maxBelow X (Mseq j) : ℝ) - (2 / 3 : ℝ) * (Mseq j)| < ε * (Mseq j) ∧
-               |(maxBelow Y (Mseq j) : ℝ) - (1 / 3 : ℝ) * (Mseq j)| < ε * (Mseq j))) →
+      (∀ j, ¬ (|(maxBelow X (Mseq j) : ℝ) - (2 / 3 : ℝ) * (Mseq j : ℝ)| < ε * (Mseq j : ℝ) ∧
+               |(maxBelow Y (Mseq j) : ℝ) - (1 / 3 : ℝ) * (Mseq j : ℝ)| < ε * (Mseq j : ℝ))) →
       False := by
     intro X Y hXY h0X h0Y hrXY hκXY Mseq hM_mono hM_ge hM_L hM_cross hM_b hM_bad
     let Fj : ℕ → ℝ → ℝ := fun j => empiricalCDF X (Mseq j)
@@ -3863,10 +3913,10 @@ theorem exact_endpoint_asymptotics {A B : Set ℕ} (h : IsAlmostPerfect A B)
           push_cast at h1; linarith
         have hL_le : (L : ℝ) ≤ (Int.natAbs L : ℝ) := by
           have := le_abs_self L; rw [Int.abs_eq_natAbs] at this; exact_mod_cast this
-        have hK1 : 4 * ((C_const + 1 : ℕ) : ℝ) < δ * (K : ℝ) :=
-          (div_lt_iff₀ hδ).mp (lt_of_le_of_lt (le_max_left _ _) hK)
-        have hK2 : 4 * ((Int.natAbs L + n₀ + 1 : ℕ) : ℝ) < δ * (K : ℝ) :=
-          (div_lt_iff₀ hδ).mp (lt_of_le_of_lt (le_max_right _ _) hK)
+        have hK1 : 4 * ((C_const + 1 : ℕ) : ℝ) < δ * (K : ℝ) := by
+          linarith [(div_lt_iff₀ hδ).mp (lt_of_le_of_lt (le_max_left _ _) hK)]
+        have hK2 : 4 * ((Int.natAbs L + n₀ + 1 : ℕ) : ℝ) < δ * (K : ℝ) := by
+          linarith [(div_lt_iff₀ hδ).mp (lt_of_le_of_lt (le_max_right _ _) hK)]
         have hK_le_M : (K : ℝ) ≤ (M : ℝ) := by exact_mod_cast (show K ≤ M by omega)
         have h1 : (M : ℝ) ≤ ((maxBelow X M + maxBelow Y M : ℕ) : ℝ) := by exact_mod_cast hsum_lo
         have h2 : ((maxBelow X M + maxBelow Y M : ℕ) : ℝ) ≤ (M : ℝ) + (C_const : ℝ) * ((count X M : ℝ) + (count Y M : ℝ)) + (n₀ : ℝ) := by
@@ -3907,7 +3957,7 @@ theorem exact_endpoint_asymptotics {A B : Set ℕ} (h : IsAlmostPerfect A B)
         -- Pick a continuity point z ∈ (α, y) of G!
         have hex_z : ∃ z ∈ Set.Ioo α y, ContinuousAt G z := by
           by_contra hall; push_neg at hall
-          exact absurd (G.mono.countable_not_continuousAt.mono hall) (Cardinal.not_countable_real_Ioo hy)
+          exact absurd (G.mono.countable_not_continuousAt.mono hall) (not_countable_Ioo hy)
         obtain ⟨z, hz, hz_cont⟩ := hex_z
         have hlim_z := hG_conv z hz_cont
         have hev1 : ∀ᶠ n in atTop, Gj (ψ n) z = 1 := by
@@ -3937,10 +3987,10 @@ theorem exact_endpoint_asymptotics {A B : Set ℕ} (h : IsAlmostPerfect A B)
       have hseq : Tendsto (fun n : ℕ => x + 1 / ((n : ℝ) + 1)) atTop (nhdsWithin x (Set.Ici x)) :=
         tendsto_nhdsWithin_of_tendsto_nhds_of_eventually_within _
           (by simpa using tendsto_const_nhds.add tendsto_one_div_add_atTop_nhds_zero_nat)
-          (Eventually.of_forall fun n => by have : (0 : ℝ) < 1 / ((n : ℝ) + 1) := by positivity; linarith)
+          (Eventually.of_forall fun n => by linarith [show (0 : ℝ) < 1 / ((n : ℝ) + 1) by positivity])
       have hl := (G.right_continuous x).tendsto.comp hseq
       have h1_n : ∀ n : ℕ, G (x + 1 / ((n : ℝ) + 1)) = 1 := fun n =>
-        hgt _ (by have : (0 : ℝ) < 1 / ((n : ℝ) + 1) := by positivity; linarith)
+        hgt _ (by linarith [show (0 : ℝ) < 1 / ((n : ℝ) + 1) by positivity])
       simp_rw [h1_n] at hl
       exact le_of_eq (tendsto_nhds_unique hl tendsto_const_nhds).symm
     have hF_at_1α : ∀ x ≥ 1 - α, F x = 1 := by
@@ -3950,7 +4000,7 @@ theorem exact_endpoint_asymptotics {A B : Set ℕ} (h : IsAlmostPerfect A B)
         intro y hy
         have hex_z : ∃ z ∈ Set.Ioo (1 - α) y, ContinuousAt F z := by
           by_contra hall; push_neg at hall
-          exact absurd (F.mono.countable_not_continuousAt.mono hall) (Cardinal.not_countable_real_Ioo hy)
+          exact absurd (F.mono.countable_not_continuousAt.mono hall) (not_countable_Ioo hy)
         obtain ⟨z, hz, hz_cont⟩ := hex_z
         have hlim_z := hF_conv z hz_cont
         have hev1 : ∀ᶠ n in atTop, Fj (ψ n) z = 1 := by
@@ -3978,10 +4028,10 @@ theorem exact_endpoint_asymptotics {A B : Set ℕ} (h : IsAlmostPerfect A B)
       have hseq : Tendsto (fun n : ℕ => x + 1 / ((n : ℝ) + 1)) atTop (nhdsWithin x (Set.Ici x)) :=
         tendsto_nhdsWithin_of_tendsto_nhds_of_eventually_within _
           (by simpa using tendsto_const_nhds.add tendsto_one_div_add_atTop_nhds_zero_nat)
-          (Eventually.of_forall fun n => by have : (0 : ℝ) < 1 / ((n : ℝ) + 1) := by positivity; linarith)
+          (Eventually.of_forall fun n => by linarith [show (0 : ℝ) < 1 / ((n : ℝ) + 1) by positivity])
       have hl := (F.right_continuous x).tendsto.comp hseq
       have h1_n : ∀ n : ℕ, F (x + 1 / ((n : ℝ) + 1)) = 1 := fun n =>
-        hgt _ (by have : (0 : ℝ) < 1 / ((n : ℝ) + 1) := by positivity; linarith)
+        hgt _ (by linarith [show (0 : ℝ) < 1 / ((n : ℝ) + 1) by positivity])
       simp_rw [h1_n] at hl
       exact le_of_eq (tendsto_nhds_unique hl tendsto_const_nhds).symm
     -- Show F t * G t ≤ κ * t for all t ∈ (0, 1)!
@@ -3995,7 +4045,7 @@ theorem exact_endpoint_asymptotics {A B : Set ℕ} (h : IsAlmostPerfect A B)
         have hsub : Set.Ioo t (min 1 (t + δ / κ)) ⊆ {y | ¬ ContinuousAt F y} ∪ {y | ¬ ContinuousAt G y} := by
           intro y hy; by_cases h1' : ContinuousAt F y; exact Or.inr (hall y hy h1'); exact Or.inl h1'
         exact absurd ((F.mono.countable_not_continuousAt.union G.mono.countable_not_continuousAt).mono hsub)
-          (Cardinal.not_countable_real_Ioo hlt)
+          (not_countable_Ioo hlt)
       obtain ⟨u, hu, huF, huG⟩ := hex_u
       have hprod_lim : Tendsto (fun n => Fj (ψ n) u * Gj (ψ n) u) atTop (nhds (F u * G u)) :=
         (hF_conv u huF).mul (hG_conv u huG)
@@ -4018,7 +4068,7 @@ theorem exact_endpoint_asymptotics {A B : Set ℕ} (h : IsAlmostPerfect A B)
             have hdiff : (M : ℝ) / ((M : ℝ) + (L : ℝ)) - 1 = -(L : ℝ) / ((M : ℝ) + (L : ℝ)) := by
               field_simp [ne_of_gt hM_L_pos]; ring
             rw [Real.dist_eq, hdiff, abs_div, abs_neg, abs_of_pos hM_L_pos, div_lt_iff₀ hM_L_pos]
-            have hLabs : |(L : ℝ)| = (Int.natAbs L : ℝ) := by rw [← Int.cast_abs, Int.abs_eq_natAbs]; rfl
+            have hLabs : |(L : ℝ)| = (Int.natAbs L : ℝ) := by rw [← Int.cast_abs, Int.abs_eq_natAbs, Int.cast_natCast]
             rw [hLabs]
             have hM2 : (M : ℝ) / 2 ≤ (M : ℝ) + (L : ℝ) := by
               have hL_ge : -(Int.natAbs L : ℝ) ≤ (L : ℝ) := by
@@ -4030,7 +4080,7 @@ theorem exact_endpoint_asymptotics {A B : Set ℕ} (h : IsAlmostPerfect A B)
               have h2' : 2 * (Int.natAbs L : ℝ) / γ ≤ (Nat.ceil (2 * (Int.natAbs L : ℝ) / γ) : ℝ) := Nat.le_ceil _
               have h3' : ((Nat.ceil (2 * (Int.natAbs L : ℝ) / γ) + 1 : ℕ) : ℝ) ≤ (M : ℝ) := by exact_mod_cast h1'
               push_cast at h3'; linarith
-            have h1' : 2 * (Int.natAbs L : ℝ) < γ * (M : ℝ) := (div_lt_iff₀ hγ).mp hM_γ
+            have h1' : 2 * (Int.natAbs L : ℝ) < γ * (M : ℝ) := by linarith [(div_lt_iff₀ hγ).mp hM_γ]
             nlinarith
           simpa [mul_div_assoc] using (tendsto_const_nhds (x := κ * u)).mul h1
         refine le_of_tendsto_of_tendsto hprod_lim hlim_rhs ?_
@@ -4250,7 +4300,7 @@ theorem exact_endpoint_asymptotics {A B : Set ℕ} (h : IsAlmostPerfect A B)
             calc _ ≤ ∑ k ∈ Finset.range n₀, ‖(((rep X Y k : ℤ) - 1 : ℤ) : ℂ) * e ((k : ℝ) / (M : ℝ))‖ := norm_sum_le _ _
               _ = ∑ k ∈ Finset.range n₀, (Int.natAbs ((rep X Y k : ℤ) - 1) : ℝ) := by
                   refine Finset.sum_congr rfl fun k _ => ?_
-                  rw [norm_mul, he_norm, mul_one, Complex.norm_intCast, ← Int.cast_abs, Int.abs_eq_natAbs]; rfl
+                  rw [norm_mul, he_norm, mul_one, Complex.norm_intCast, ← Int.cast_abs, Int.abs_eq_natAbs, Int.cast_natCast]
               _ = (E_sum : ℝ) := by dsimp [E_sum]; push_cast; rfl
           have hb2 : ‖∑ p ∈ (SX ×ˢ SY).filter (fun p => M < p.1 + p.2), e (((p.1 + p.2 : ℕ) : ℝ) / (M : ℝ))‖ ≤ (C_const : ℝ) := by
             calc _ ≤ ∑ p ∈ (SX ×ˢ SY).filter (fun p => M < p.1 + p.2), ‖e (((p.1 + p.2 : ℕ) : ℝ) / (M : ℝ))‖ := norm_sum_le _ _
@@ -4351,7 +4401,7 @@ theorem exact_endpoint_asymptotics {A B : Set ℕ} (h : IsAlmostPerfect A B)
             have hMne : (M : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (by have := hM_ge (ψ n); omega)
             field_simp [hML_ne, hMne]; ring
           rw [hsub, norm_mul, norm_div, norm_neg, norm_mul, hnorm_ML, Complex.norm_natCast, Complex.norm_intCast,
-              ← Int.cast_abs, Int.abs_eq_natAbs]
+              ← Int.cast_abs, Int.abs_eq_natAbs, Int.cast_natCast]
           have h1 : ((Int.natAbs L : ℝ) / (((M : ℝ) + (L : ℝ)) * (M : ℝ))) * ‖S_M‖ ≤
               ((Int.natAbs L : ℝ) / (((M : ℝ) + (L : ℝ)) * (M : ℝ))) * (M : ℝ) := by gcongr
           have h2 : ((Int.natAbs L : ℝ) / (((M : ℝ) + (L : ℝ)) * (M : ℝ))) * (M : ℝ) =
@@ -4419,7 +4469,7 @@ theorem exact_endpoint_asymptotics {A B : Set ℕ} (h : IsAlmostPerfect A B)
           rw [convM, Measure.map_apply (measurable_fst.add measurable_snd) MeasurableSet.univ,
               Set.preimage_univ, Measure.prod_univ, hF_u, hG_u]; simp
         have hc : (convM F.measure G.measure) (Set.Iic x)ᶜ = 0 :=
-          measure_mono_null (fun t ht => lt_of_le_of_lt hx (Set.mem_Ioi.mp (by simpa using ht))) hconv_Ioi
+          measure_mono_null (fun t ht => lt_of_le_of_lt hx (not_le.mp ht)) hconv_Ioi
         have hpart := measure_add_measure_compl (μ := convM F.measure G.measure) measurableSet_Iic
         rw [hc, add_zero, htot] at hpart; rw [hpart]; simp
       let Hs := shiftStieltjes H (1 / 2)
@@ -4428,7 +4478,7 @@ theorem exact_endpoint_asymptotics {A B : Set ℕ} (h : IsAlmostPerfect A B)
       have hHsf : ∀ k : ℤ, k ≠ 0 → fourierM Hs.measure k = 0 := fun k hk => by
         rw [fourierM_shiftStieltjes (by norm_num : (0 : ℝ) < 1) (by norm_num) hH0 hH1 (1 / 2) (k : ℝ),
             hH_meas, fourierM_convM, hconv (k : ℝ)]
-        have h1 := integral_exp_int_eq_zero (-k) 0
+        have h1 := integral_exp_int_eq_zero (k := -k) (neg_ne_zero.mpr hk) 0
         have h2 : (0 : ℝ) + 1 = 1 := by ring
         rw [h2] at h1
         have h3 : ∫ t in (0 : ℝ)..(1 : ℝ), Complex.exp (-(2 * Real.pi * Complex.I * (k : ℂ) * (t : ℂ))) = 0 := by
@@ -4443,7 +4493,7 @@ theorem exact_endpoint_asymptotics {A B : Set ℕ} (h : IsAlmostPerfect A B)
       intro u v huv
       rw [StieltjesFunction.measure_Ioc, Measure.restrict_apply measurableSet_Ioc]
       have hval : ∀ x, H x = max 0 (min 1 x) := fun x => by
-        rcases lt_or_le x 0 with h | h
+        rcases lt_or_ge x 0 with h | h
         · rw [hH0 x h]; symm; rw [max_eq_left_iff]; exact le_trans (min_le_right _ _) (le_of_lt h)
         · rcases le_or_gt x 1 with h2 | h2
           · rw [hH_eq x ⟨h, h2⟩, min_eq_right h2, max_eq_right h]
@@ -4491,7 +4541,7 @@ theorem exact_endpoint_asymptotics {A B : Set ℕ} (h : IsAlmostPerfect A B)
         rw [h1, h2]
       · have hle0 : min v 1 - max u 0 ≤ 0 := by linarith
         have hlhs0 : max 0 (min 1 v) - max 0 (min 1 u) = 0 := by
-          rcases lt_or_le v 0 with hv | hv
+          rcases lt_or_ge v 0 with hv | hv
           · have hu : u < 0 := lt_trans huv hv
             rw [min_eq_right (by linarith), max_eq_left (le_of_lt hv),
                 min_eq_right (by linarith), max_eq_left (le_of_lt hu), sub_self]
@@ -4507,7 +4557,7 @@ theorem exact_endpoint_asymptotics {A B : Set ℕ} (h : IsAlmostPerfect A B)
       by_contra hge; push_neg at hge
       have hGx1 : ∀ t ≥ x, G t = 1 := fun t ht => le_antisymm (hGb t).2 (le_trans hge (G.mono ht))
       have hG_c : G.measure (Set.Iic x)ᶜ = 0 := by
-        rcases lt_or_le x 0 with hx0 | hx0
+        rcases lt_or_ge x 0 with hx0 | hx0
         · exfalso; have := hG0 x hx0; linarith
         · rcases eq_or_lt_of_le hx0 with rfl | hx_pos
           · -- G 0 = 1, so G.measure (Ioi 0) = 0
@@ -4541,7 +4591,7 @@ theorem exact_endpoint_asymptotics {A B : Set ℕ} (h : IsAlmostPerfect A B)
       by_contra hge; push_neg at hge
       have hFx1 : ∀ t ≥ x, F t = 1 := fun t ht => le_antisymm (hFb t).2 (le_trans hge (F.mono ht))
       have hF_c : F.measure (Set.Iic x)ᶜ = 0 := by
-        rcases lt_or_le x 0 with hx0 | hx0
+        rcases lt_or_ge x 0 with hx0 | hx0
         · exfalso; have := hF0 x hx0; linarith
         · rcases eq_or_lt_of_le hx0 with rfl | hx_pos
           · have hunion : Set.Ioi (0 : ℝ) = ⋃ n : ℕ, Set.Ioc (0 : ℝ) ((n + 1 : ℕ) : ℝ) := by

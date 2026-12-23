@@ -134,6 +134,7 @@ private lemma one_mem_Ebin : 1 ∈ Ebin := by
 
 /-! ### Step 4–5a: Local Polynomial & Doubling Rigidity Beyond `Nstar` -/
 
+set_option maxHeartbeats 800000 in
 /-- **Combined Step 4 Local Rigidity (`rigidity_at_large_level`):**
 Let `0 ∈ A ∩ B` be normalized almost perfect additive complements with `upperRatio A B < 8/5`.
 Then:
@@ -190,7 +191,8 @@ theorem rigidity_at_large_level {A B : Set ℕ} (h : IsAlmostPerfect A B)
           have := neg_abs_le L; rw [Int.abs_eq_natAbs] at this; exact_mod_cast this
         have hm_big : (Int.natAbs L + 1 : ℝ) / δ ≤ (m : ℝ) :=
           le_trans (Nat.le_ceil _) (by exact_mod_cast (show Nat.ceil ((Int.natAbs L + 1 : ℝ) / δ) ≤ m by omega))
-        have hδm : (Int.natAbs L + 1 : ℝ) ≤ δ * (m : ℝ) := (div_le_iff₀ hδ).mp hm_big
+        have hδm : (Int.natAbs L + 1 : ℝ) ≤ δ * (m : ℝ) := by
+          linarith [(div_le_iff₀ hδ).mp hm_big]
         nlinarith
       linarith
     linarith
@@ -275,9 +277,9 @@ theorem rigidity_at_large_level {A B : Set ℕ} (h : IsAlmostPerfect A B)
       (fun n hn => by rw [rep_comm]; exact hr n hn) hκ_gt1 hκ_lt
       (fun n hn => by simpa [mul_comm] using hκ n hn) hL_eq_BA hL_ge1 C_const K₀
   -- Obtain 1-step polynomial doubling thresholds for BOTH (A, B) and (B, A)
-  obtain ⟨N3A, hstep3A⟩ := step3_polynomial_doubling h h0A h0B hn₀ hr hη (Int.natAbs L) C_const
+  obtain ⟨N3A, hstep3A⟩ := step3_polynomial_doubling h h0A h0B hn₀ hr hη_pos (Int.natAbs L) C_const
   obtain ⟨N3B, hstep3B⟩ := step3_polynomial_doubling h.symm h0B h0A hn₀
-    (fun n hn => by rw [rep_comm]; exact hr n hn) hη (Int.natAbs L) C_const
+    (fun n hn => by rw [rep_comm]; exact hr n hn) hη_pos (Int.natAbs L) C_const
   -- Obtain exact endpoint asymptotics at precision ε_fin
   let ε_fin : ℝ := min (min (1 / 30 : ℝ) (η / 24)) (min ε_KA ε_KB)
   have hε_fin_pos : 0 < ε_fin := lt_min (lt_min (by norm_num) (by linarith)) (lt_min hε_KA hε_KB)
@@ -368,30 +370,30 @@ theorem rigidity_at_large_level {A B : Set ℕ} (h : IsAlmostPerfect A B)
           (∀ θ : ℝ, ‖Polynomial.aeval (Complex.exp (Complex.I * θ)) FK‖ ≤ B_bound * ((2 ^ K₀ : ℕ) : ℝ)) := by
       rcases hXY with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
       · have hca := (hcoarseA N hN_NcA hΔ_abs (le_of_eq hcross_eq)).2.2.1 hY_half
-        have hy_lt : (minAbove B N : ℝ) < (4 - η) * (maxBelow B N : ℝ) := by
-          have : η ≤ ηA := min_le_left _ _
-          have : (0 : ℝ) ≤ (maxBelow B N : ℝ) := Nat.cast_nonneg _
-          nlinarith [hca.2.2]
+        have hy_lt : (minAbove Y N : ℝ) < (4 - η) * (maxBelow Y N : ℝ) := by
+          have hη_le : η ≤ ηA := min_le_left _ _
+          have hnn : (0 : ℝ) ≤ (maxBelow Y N : ℝ) := Nat.cast_nonneg _
+          nlinarith only [hca.2.2, hη_le, hnn]
         have hs := hstep3A N hN_N3A hΔ_abs (le_of_eq hcross_eq) hX_s3 hY_s3 hy_lt
         have hε_le : ε_fin ≤ ε_KA := le_trans (min_le_right _ _) (min_le_left _ _)
-        have hX_it : |(maxBelow A N : ℝ) - (2 / 3 : ℝ) * N| < ε_KA * N :=
+        have hX_it : |(maxBelow X N : ℝ) - (2 / 3 : ℝ) * N| < ε_KA * N :=
           lt_of_lt_of_le hXY_close.1 (mul_le_mul_of_nonneg_right hε_le (Nat.cast_nonneg N))
-        have hY_it : |(maxBelow B N : ℝ) - (1 / 3 : ℝ) * N| < ε_KA * N :=
+        have hY_it : |(maxBelow Y N : ℝ) - (1 / 3 : ℝ) * N| < ε_KA * N :=
           lt_of_lt_of_le hXY_close.2 (mul_le_mul_of_nonneg_right hε_le (Nat.cast_nonneg N))
         obtain ⟨FK, hpow, hnorm⟩ := hiterA N hN_KA hΔ hcross_eq hX_it hY_it
         refine ⟨hs.1, hs.2.1, hs.2.2.1, hs.2.2.2.1, hs.2.2.2.2.2.2.1, hs.2.2.2.2.2.2.2.1, ?_,
                 hs.2.2.2.2.2.2.2.2.2.2.2.2.2.1, ⟨FK, hpow, hnorm⟩⟩
         rw [hs.2.2.2.2.2.2.2.2.2.2.2.1, hΔ]
       · have hcb := (hcoarseB N hN_NcB hΔ_abs (le_of_eq hcross_eq)).2.2.1 hY_half
-        have hy_lt : (minAbove A N : ℝ) < (4 - η) * (maxBelow A N : ℝ) := by
-          have : η ≤ ηB := min_le_right _ _
-          have : (0 : ℝ) ≤ (maxBelow A N : ℝ) := Nat.cast_nonneg _
-          nlinarith [hcb.2.2]
+        have hy_lt : (minAbove Y N : ℝ) < (4 - η) * (maxBelow Y N : ℝ) := by
+          have hη_le : η ≤ ηB := min_le_right _ _
+          have hnn : (0 : ℝ) ≤ (maxBelow Y N : ℝ) := Nat.cast_nonneg _
+          nlinarith only [hcb.2.2, hη_le, hnn]
         have hs := hstep3B N hN_N3B hΔ_abs (le_of_eq hcross_eq) hX_s3 hY_s3 hy_lt
         have hε_le : ε_fin ≤ ε_KB := le_trans (min_le_right _ _) (min_le_right _ _)
-        have hX_it : |(maxBelow B N : ℝ) - (2 / 3 : ℝ) * N| < ε_KB * N :=
+        have hX_it : |(maxBelow X N : ℝ) - (2 / 3 : ℝ) * N| < ε_KB * N :=
           lt_of_lt_of_le hXY_close.1 (mul_le_mul_of_nonneg_right hε_le (Nat.cast_nonneg N))
-        have hY_it : |(maxBelow A N : ℝ) - (1 / 3 : ℝ) * N| < ε_KB * N :=
+        have hY_it : |(maxBelow Y N : ℝ) - (1 / 3 : ℝ) * N| < ε_KB * N :=
           lt_of_lt_of_le hXY_close.2 (mul_le_mul_of_nonneg_right hε_le (Nat.cast_nonneg N))
         obtain ⟨FK, hpow, hnorm⟩ := hiterB N hN_KB hΔ hcross_eq hX_it hY_it
         refine ⟨hs.1, hs.2.1, hs.2.2.1, hs.2.2.2.1, hs.2.2.2.2.2.2.1, hs.2.2.2.2.2.2.2.1, ?_,
@@ -697,7 +699,7 @@ theorem global_structural_rigidity_normalized {A B : Set ℕ} (h : IsAlmostPerfe
                 rw [hNr'_1]; nlinarith
               refine ⟨hlo, ?_⟩
               have hsub_eq : c + 2 * M * e - (Nr' + 1) = c + 2 * M * (e - 4 ^ r) := by
-                rw [hNr'_1]; zify [hge, hlo]; ring
+                rw [hNr'_1] at hlo ⊢; zify [hge, hlo]; ring
               rw [hsub_eq]
               have h2e_lt : 2 * (e - 4 ^ r) < 4 ^ r := by
                 obtain ⟨v, hv⟩ := binToFour_surj_Ebin hsub_e
@@ -739,7 +741,7 @@ theorem global_structural_rigidity_normalized {A B : Set ℕ} (h : IsAlmostPerfe
               have hlo : Nr + 1 ≤ d + M * e := by rw [hNr1]; nlinarith
               refine ⟨hlo, ?_⟩
               have hsub_eq : d + M * e - (Nr + 1) = d + M * (e - 4 ^ r) := by
-                rw [hNr1]; zify [hge, hlo]; ring
+                rw [hNr1] at hlo ⊢; zify [hge, hlo]; ring
               rw [hsub_eq]
               have hsub_Nr : d + M * (e - 4 ^ r) ≤ Nr := by nlinarith
               exact (hNr_Y _ hsub_Nr).mpr ⟨d, hd, e - 4 ^ r, hsub_e, hsub_lt, rfl⟩

@@ -785,7 +785,7 @@ theorem step2_gap_and_y_bound {A B : Set ℕ} (h : IsAlmostPerfect A B)
       calc (y : ℝ) < (4 - η) * (bN : ℝ) := hy_est
         _ ≤ (4 - η) * ((1 / 3 + ε) * (N : ℝ)) := by nlinarith only [hb_hi, hη_le]
         _ = (4 / 3 - η / 3 + (4 - η) * ε) * (N : ℝ) := by ring
-        _ ≤ (4 / 3 - η / 6) * (N : ℝ) := by nlinarith only [hε_leη, hη, hη_le, hN_pos]
+        _ ≤ (4 / 3 - η / 6) * (N : ℝ) := by nlinarith only [hε_pos, hε_leη, hη, hη_le, hN_pos]
     -- Every a ∈ A ∩ (N, 2N - aN - 1] has bN - N < y - a < N - aN!
     set A_mid := (Finset.Ioc N (2 * N - aN - 1)).filter (· ∈ A)
     set B_mid := (Finset.Ioc N (2 * N - aN - 1)).filter (· ∈ B)
@@ -940,15 +940,18 @@ theorem step2_gap_and_y_bound {A B : Set ℕ} (h : IsAlmostPerfect A B)
     have hI_card : (I.card : ℝ) ≥ (1 / 3 - 3 * ε) * (N : ℝ) - 2 := by
       have hcard_eq : I.card = 2 * N - aN - 1 + 1 - (aN + bN + 1) := Nat.card_Icc _ _
       have hge_real : (2 : ℝ) * N - 2 * aN - bN - 1 ≥ (1 / 3 - 3 * ε) * N - 1 := by nlinarith
+      have hN100r : (100 : ℝ) ≤ (N : ℝ) := by exact_mod_cast hN_100
       have hpos_int : aN + bN + 1 ≤ 2 * N - aN - 1 := by
-        have h1 : (aN : ℝ) + (bN : ℝ) + 1 < 2 * (N : ℝ) - (aN : ℝ) - 1 := by nlinarith
-        have h2 : aN + bN + 1 + aN + 1 < 2 * N := by exact_mod_cast (by linarith : ((aN + bN + 1 + aN + 1 : ℕ) : ℝ) < (2 * N : ℝ))
+        have h1 : (aN : ℝ) + (bN : ℝ) + 1 < 2 * (N : ℝ) - (aN : ℝ) - 1 := by
+          nlinarith only [hge_real, hε_le30, hN100r]
+        have h2 : aN + bN + 1 + aN + 1 < 2 * N := by
+          exact_mod_cast (by push_cast; linarith : ((aN + bN + 1 + aN + 1 : ℕ) : ℝ) < (2 * N : ℝ))
         omega
       have hcast : (I.card : ℝ) = 2 * (N : ℝ) - 2 * (aN : ℝ) - (bN : ℝ) - 1 := by
         have hnat : I.card + (aN + bN + 1) + aN = 2 * N := by omega
-        have hr' : (I.card : ℝ) + (aN : ℝ) + (bN : ℝ) + 1 + (aN : ℝ) = 2 * (N : ℝ) := by
+        have hr' : ((I.card + (aN + bN + 1) + aN : ℕ) : ℝ) = (2 * N : ℝ) := by
           exact_mod_cast hnat
-        linarith
+        push_cast at hr'; linarith
       linarith
     have hAB_hi : (count A N : ℝ) * (count B N : ℝ) ≤ (N : ℝ) + Δ_max := by
       have h1 := (abs_le.mp hΔ).2
@@ -963,11 +966,14 @@ theorem step2_gap_and_y_bound {A B : Set ℕ} (h : IsAlmostPerfect A B)
         have : 10 * (Δ_max : ℝ) ≤ (N : ℝ) := by exact_mod_cast this
         linarith
       have hE_le : (Ediff : ℝ) ≤ ((Ediff + C_max + 2 : ℕ) : ℝ) := by push_cast; linarith
-      have h1 : 40 * (Ediff : ℝ) * (count A N : ℝ) ≤ (N : ℝ) + Δ_max := by nlinarith
-      have h2 : 40 * (Ediff : ℝ) * (count B N : ℝ) ≤ (N : ℝ) + Δ_max := by nlinarith
-      nlinarith
+      have h1 : 40 * (Ediff : ℝ) * (count A N : ℝ) ≤ (N : ℝ) + Δ_max := by
+        nlinarith only [hM_gt, hB_r, hAB_hi, hE_le, Nat.cast_nonneg (α := ℝ) (count A N)]
+      have h2 : 40 * (Ediff : ℝ) * (count B N : ℝ) ≤ (N : ℝ) + Δ_max := by
+        nlinarith only [hM_gt, hA_r, hAB_hi, hE_le, Nat.cast_nonneg (α := ℝ) (count B N)]
+      nlinarith only [h1, h2, hΔ_sm]
     have hI_le_r : (I.card : ℝ) ≤ (Ediff : ℝ) * ((count A N : ℝ) + (count B N : ℝ)) := by exact_mod_cast hI_le
-    nlinarith
+    have hN100r : (100 : ℝ) ≤ (N : ℝ) := by exact_mod_cast hN_100
+    nlinarith only [hI_card, hI_le_r, hEdiff_AB, hε_le30, hN100r]
   -- Prove Claim 2: N + 1 ≤ y ≤ N + 1 + crossing A B N
   have hy_bound : N + 1 ≤ y ∧ y ≤ N + 1 + crossing A B N := by
     refine ⟨by omega, ?_⟩
@@ -1490,7 +1496,7 @@ theorem step3_polynomial_doubling {A B : Set ℕ} (h : IsAlmostPerfect A B)
       have h1 := (abs_le.mp happrox1).1
       have h2 := (abs_le.mp happrox2).2
       have h3 : (count B (y + N / 2) : ℤ) - (count B (y + bN) : ℤ) ≤ 2 * ((P1 : ℤ) + (C_max : ℤ)) := by
-        dsimp [P1]; omega
+        dsimp only [y, P1] at *; omega
       dsimp [K_B]; omega
     have hsub_Ioc : (Finset.Ioc M₀ (M₀ + (K_B + 1) * n₀)).filter (· ∈ B) ⊆
         (Finset.Ioc (y + bN) (y + N / 2)).filter (· ∈ B) := by
@@ -1520,6 +1526,7 @@ theorem step3_polynomial_doubling {A B : Set ℕ} (h : IsAlmostPerfect A B)
         Nat.one_le_iff_ne_zero.mpr (hall r hr_m)
       have hdisj : Set.PairwiseDisjoint (Finset.range (K_B + 1) : Set ℕ) blk := by
         intro r₁ _ r₂ _ hne
+        change Disjoint (blk r₁) (blk r₂)
         rw [Finset.disjoint_left]; intro x hx₁ hx₂
         simp only [blk, Finset.mem_filter, Finset.mem_Ioc] at hx₁ hx₂
         rcases lt_or_gt_of_ne hne with hlt | hlt
@@ -1953,14 +1960,15 @@ theorem iterated_polynomial_doubling {A B : Set ℕ} (h : IsAlmostPerfect A B)
     have h2K_ge1 : 1 ≤ 2 ^ K := Nat.one_le_pow K 2 (by omega)
     have hc_simp : (C : ℝ) + ((2 ^ K - 1 : ℕ) : ℝ) * ((L.toNat - 1 : ℕ) : ℝ) ≤
         (C : ℝ) + ((2 ^ K : ℕ) : ℝ) * ((L : ℝ) - 1) := by
-      rw [Nat.cast_sub h2K_ge1, Nat.cast_sub hL1_nat]
+      rw [Nat.cast_sub h2K_ge1, Nat.cast_sub hL1_nat, Nat.cast_one]
       have hLr : (L.toNat : ℝ) = (L : ℝ) := by exact_mod_cast hL_eq
       rw [hLr]
       have hLge1 : (1 : ℝ) ≤ (L : ℝ) := by exact_mod_cast hL1
-      nlinarith
+      nlinarith only [hLge1]
     have h1le2K : (1 : ℝ) ≤ ((2 ^ K : ℕ) : ℝ) := by exact_mod_cast h2K_ge1
-    push_cast
-    nlinarith
+    have hLge1 : (1 : ℝ) ≤ (L : ℝ) := by exact_mod_cast hL1
+    push_cast at hc_simp h1le2K ⊢
+    nlinarith only [hnorm, hc_r, hc_simp, h1le2K, hLge1, Nat.cast_nonneg (α := ℝ) C]
   -- Induction on k
   intro k
   induction k with
@@ -2098,7 +2106,7 @@ theorem iterated_polynomial_doubling {A B : Set ℕ} (h : IsAlmostPerfect A B)
         push_cast at this; linarith
       have hM_bound : 100 * ((C_max + 2 : ℕ) : ℝ) ≤ ε_next * (M_cnt : ℝ) := by
         have h1 : 100 * ((C_max + 2 : ℕ) : ℝ) / ε_next < (M_cnt : ℝ) := by linarith
-        exact le_of_lt ((div_lt_iff₀ hε_next).mp h1)
+        linarith [(div_lt_iff₀ hε_next).mp h1]
       have hΔN : (Δ_max : ℝ) ≤ (N : ℝ) / 10 := by
         have : 10 * Δ_max ≤ N := by omega
         have : 10 * (Δ_max : ℝ) ≤ (N : ℝ) := by exact_mod_cast this
@@ -2148,7 +2156,7 @@ theorem iterated_polynomial_doubling {A B : Set ℕ} (h : IsAlmostPerfect A B)
     -- Apply induction hypothesis to (Y, X) at N'!
     obtain ⟨N_end, hN_end_ge, hpow_next, hcross_end⟩ :=
       hnext Y X hYX N' hN'_ge_next hΔ'_lo hΔ'_hi hcross'_le hY'_est hX'_est
-    rw [F_poly_comm Y X n₀ N', Q_poly_comm Y X n₀, F_poly_comm Y X n₀ N_end] at hpow_next
+    rw [F_poly_comm X Y n₀ N', Q_poly_comm X Y n₀, F_poly_comm X Y n₀ N_end] at hpow_next
     rw [crossing_comm Y X N_end] at hcross_end
     refine ⟨N_end, by omega, ?_, ?_⟩
     · -- Combine F_N^2 = Q * F_{N'} with F_{N'}^{2^k} = Q^{2^k - 1} * F_{N_end}!
