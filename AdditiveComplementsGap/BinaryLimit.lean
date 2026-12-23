@@ -4241,8 +4241,7 @@ private lemma empirical_fourier_conv_limit {X Y : Set ℕ} {L : ℤ} {n₀ N_κ 
         (C := 2 * Real.pi * |ξ|) (fun u _ => by
           rw [norm_mul, he_norm, mul_one, norm_neg, norm_mul, norm_mul, norm_mul,
               Complex.norm_ofNat, Complex.norm_real, Real.norm_of_nonneg (le_of_lt Real.pi_pos),
-              Complex.norm_I, Complex.norm_real, Real.norm_eq_abs, mul_one]
-          exact le_rfl)
+              Complex.norm_I, Complex.norm_real, Real.norm_eq_abs, mul_one])
       simpa [Real.dist_eq, abs_sub_comm] using hbd
     set SX := (Finset.range (M + 1)).filter (· ∈ X)
     set SY := (Finset.range (M + 1)).filter (· ∈ Y)
@@ -4309,7 +4308,7 @@ private lemma empirical_fourier_conv_limit {X Y : Set ℕ} {L : ℤ} {n₀ N_κ 
       have hb2 : ‖∑ p ∈ (SX ×ˢ SY).filter (fun p => M < p.1 + p.2), e (((p.1 + p.2 : ℕ) : ℝ) / (M : ℝ))‖ ≤ (C_const : ℝ) := by
         calc _ ≤ ∑ p ∈ (SX ×ˢ SY).filter (fun p => M < p.1 + p.2), ‖e (((p.1 + p.2 : ℕ) : ℝ) / (M : ℝ))‖ := norm_sum_le _ _
           _ = (((SX ×ˢ SY).filter (fun p => M < p.1 + p.2)).card : ℝ) := by simp [he_norm]
-          _ = (crossing X Y M : ℝ) := by unfold crossing; congr 2; ext ⟨a, b⟩; simp [SX, SY]
+          _ = (crossing X Y M : ℝ) := rfl
           _ ≤ (C_const : ℝ) := by exact_mod_cast hM_cross (ψ n)
       calc _ ≤ ‖∑ k ∈ Finset.range n₀, (((rep X Y k : ℤ) - 1 : ℤ) : ℂ) * e ((k : ℝ) / (M : ℝ))‖ +
               ‖e ((M : ℝ) / (M : ℝ))‖ +
@@ -4408,7 +4407,8 @@ private lemma empirical_fourier_conv_limit {X Y : Set ℕ} {L : ℤ} {n₀ N_κ 
         rw [← Complex.ofReal_natCast, Complex.norm_real, Real.norm_of_nonneg (Nat.cast_nonneg _)]
       rw [hsub, norm_mul, norm_div, norm_neg, norm_mul, hnorm_ML, hnorm_M, hnorm_L]
       have h1 : ((Int.natAbs L : ℝ) / (((M : ℝ) + (L : ℝ)) * (M : ℝ))) * ‖S_M‖ ≤
-          ((Int.natAbs L : ℝ) / (((M : ℝ) + (L : ℝ)) * (M : ℝ))) * (M : ℝ) := by gcongr
+          ((Int.natAbs L : ℝ) / (((M : ℝ) + (L : ℝ)) * (M : ℝ))) * (M : ℝ) :=
+        mul_le_mul_of_nonneg_left hS_M_norm (div_nonneg (Nat.cast_nonneg _) (mul_nonneg (by linarith) (le_of_lt hMpos)))
       have h2 : ((Int.natAbs L : ℝ) / (((M : ℝ) + (L : ℝ)) * (M : ℝ))) * (M : ℝ) =
           (Int.natAbs L : ℝ) / ((M : ℝ) + (L : ℝ)) := by field_simp [ne_of_gt hMpos]
       have h3 : (Int.natAbs L : ℝ) / ((M : ℝ) + (L : ℝ)) ≤ (Int.natAbs L : ℝ) / ((M : ℝ) / 2) :=
