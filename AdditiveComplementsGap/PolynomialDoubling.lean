@@ -1042,7 +1042,7 @@ theorem step2_gap_and_y_bound {A B : Set ℕ} (h : IsAlmostPerfect A B)
           refine Finset.sum_congr rfl fun j hj => ?_
           have hjle : j ≤ m := Nat.lt_succ_iff.mp (Finset.mem_range.mp hj)
           simp only [f, g₁, show j ≤ N by omega, true_and]
-          split_ifs <;> first | norm_num | tauto
+          by_cases hA : j ∈ A <;> by_cases hB : y + (m - j) ∈ B <;> simp [hA, hB]
         rw [hrew]
         refine Finset.sum_bij (fun j _ => (j, y + (m - j))) ?_ ?_ ?_ ?_
         · intro j hj
@@ -1163,8 +1163,9 @@ theorem step2_gap_and_y_bound {A B : Set ℕ} (h : IsAlmostPerfect A B)
             -- ∑_{k ≤ t} coeff(y+k) ≤ ∑_{n ≤ deg E} coeff(n) = E.eval 1
             have heval : (E_poly A B N).eval 1 =
                 ∑ n ∈ Finset.range (max ((E_poly A B N).natDegree + 1) (y + t + 1)), (E_poly A B N).coeff n := by
-              rw [Polynomial.eval_eq_sum_range' (lt_of_lt_of_le (Nat.lt_succ_self _) (le_max_left _ _))]
-              simp
+              rw [Polynomial.eval_eq_sum_range' (n := max ((E_poly A B N).natDegree + 1) (y + t + 1))
+                (lt_of_lt_of_le (Nat.lt_succ_self _) (le_max_left _ _))]
+              simp only [one_pow, mul_one]
             rw [heval]
             have hshift : ∑ k ∈ Finset.range (t + 1), (E_poly A B N).coeff (y + k) =
                 ∑ n ∈ Finset.Icc y (y + t), (E_poly A B N).coeff n := by
