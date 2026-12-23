@@ -188,7 +188,8 @@ theorem rigidity_at_large_level {A B : Set ℕ} (h : IsAlmostPerfect A B)
           have : L + (m : ℤ) ≤ (count A m * count B m : ℤ) := by omega
           exact_mod_cast this
         have hL_le : -(Int.natAbs L : ℝ) ≤ (L : ℝ) := by
-          have := neg_abs_le L; rw [Int.abs_eq_natAbs] at this; exact_mod_cast this
+          have h1 : -|(L : ℝ)| ≤ (L : ℝ) := neg_abs_le (L : ℝ)
+          rwa [← Int.cast_abs, Int.abs_eq_natAbs, Int.cast_natCast] at h1
         have hm_big : (Int.natAbs L + 1 : ℝ) / δ ≤ (m : ℝ) :=
           le_trans (Nat.le_ceil _) (by exact_mod_cast (show Nat.ceil ((Int.natAbs L + 1 : ℝ) / δ) ≤ m by omega))
         have hδm : (Int.natAbs L + 1 : ℝ) ≤ δ * (m : ℝ) := by
@@ -784,8 +785,10 @@ theorem global_structural_rigidity_normalized {A B : Set ℕ} (h : IsAlmostPerfe
         fun c hc => Finset.mem_range.mp (Finset.mem_filter.mp hc).1,
         fun d hd => Finset.mem_range.mp (Finset.mem_filter.mp hd).1,
         ?_, ?_⟩
-      · have hC : C₀.card = count X N₀ := rfl
-        have hD : D₀.card = count Y N₀ := rfl
+      · have hC : C₀.card = count X N₀ := by
+          unfold C₀ count; dsimp [M]; congr 1; ext a; simp
+        have hD : D₀.card = count Y N₀ := by
+          unfold D₀ count; dsimp [M]; congr 1; ext b; simp
         rw [hC, hD]; dsimp [M]; omega
       · intro c₁ hc₁ c₂ hc₂ d₁ hd₁ d₂ hd₂ hmod
         have hc₁_lt : c₁ < M := Finset.mem_range.mp (Finset.mem_filter.mp hc₁).1

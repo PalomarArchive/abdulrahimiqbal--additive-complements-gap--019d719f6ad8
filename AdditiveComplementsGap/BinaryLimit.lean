@@ -4320,7 +4320,8 @@ private lemma empirical_fourier_conv_limit {X Y : Set ℕ} {L : ℤ} {n₀ N_κ 
         ∫ t in (0 : ℝ)..(1 : ℝ), e t‖ ≤ 2 * Real.pi * |ξ| / (M : ℝ) := by
       have hpart_int : ∫ t in (0 : ℝ)..(1 : ℝ), e t =
           ∑ k ∈ Finset.range M, ∫ t in ((k : ℝ) / (M : ℝ))..(((k + 1 : ℕ) : ℝ) / (M : ℝ)), e t := by
-        have h := intervalIntegral.sum_integral_adjacent_intervals (a := fun k : ℕ => (k : ℝ) / (M : ℝ))
+        have h := intervalIntegral.sum_integral_adjacent_intervals (μ := volume)
+          (a := fun k : ℕ => (k : ℝ) / (M : ℝ))
           (n := M) (fun k _ => (by fun_prop : Continuous e).intervalIntegrable _ _)
         simp [div_self (ne_of_gt hMpos)] at h
         exact h.symm
