@@ -100,7 +100,9 @@ theorem diff_exceptional_bound {A B : Set ℕ} {n₀ N : ℕ}
       rw [← Finset.card_product]
       congr 1; ext ⟨p₁, p₂⟩
       simp only [Finset.mem_product, Finset.mem_filter]
-      tauto
+      constructor
+      · rintro ⟨⟨h1, e1⟩, ⟨h2, e2⟩⟩; exact ⟨⟨⟨h1, h2⟩, e1.trans e2.symm⟩, e1⟩
+      · rintro ⟨⟨⟨h1, h2⟩, heq⟩, e1⟩; exact ⟨⟨h1, e1⟩, ⟨h2, heq.symm.trans e1⟩⟩
     have hD2 : ∑ r ∈ Finset.range N, D r * D r =
         (((SA ×ˢ SB) ×ˢ (SA ×ˢ SB)).filter
           (fun q => (q.1.2 + N - q.1.1) % N = (q.2.2 + N - q.2.1) % N)).card := by
@@ -115,7 +117,9 @@ theorem diff_exceptional_bound {A B : Set ℕ} {n₀ N : ℕ}
       rw [← Finset.card_product]
       congr 1; ext ⟨p₁, p₂⟩
       simp only [Finset.mem_product, Finset.mem_filter]
-      tauto
+      constructor
+      · rintro ⟨⟨h1, e1⟩, ⟨h2, e2⟩⟩; exact ⟨⟨⟨h1, h2⟩, e1.trans e2.symm⟩, e1⟩
+      · rintro ⟨⟨⟨h1, h2⟩, heq⟩, e1⟩; exact ⟨⟨h1, e1⟩, ⟨h2, heq.symm.trans e1⟩⟩
     rw [hR2, hD2]
     -- Bijection ((a₁, b₁), (a₂, b₂)) ↦ ((a₁, b₂), (a₂, b₁))
     refine Finset.card_bij (fun q _ => ((q.1.1, q.2.2), (q.2.1, q.1.2))) ?_ ?_ ?_
@@ -173,8 +177,13 @@ theorem diff_exceptional_bound {A B : Set ℕ} {n₀ N : ℕ}
         congr 1; omega
       have h2 : (a₂ + b₂ + N) % N = ((b₂ + N - a₁) + (a₁ + a₂)) % N := by
         congr 1; omega
-      rw [← Nat.add_mod_right (a₁ + b₁) N, ← Nat.add_mod_right (a₂ + b₂) N, h1, h2,
-          ← Nat.mod_add_mod, ← Nat.mod_add_mod, hmod]
+      calc (a₁ + b₁) % N = (a₁ + b₁ + N) % N := (Nat.add_mod_right _ _).symm
+        _ = ((b₁ + N - a₂) + (a₁ + a₂)) % N := h1
+        _ = ((b₁ + N - a₂) % N + (a₁ + a₂)) % N := (Nat.mod_add_mod _ _ _).symm
+        _ = ((b₂ + N - a₁) % N + (a₁ + a₂)) % N := by rw [← hmod]
+        _ = ((b₂ + N - a₁) + (a₁ + a₂)) % N := Nat.mod_add_mod _ _ _
+        _ = (a₂ + b₂ + N) % N := h2.symm
+        _ = (a₂ + b₂) % N := Nat.add_mod_right _ _
   -- 3. Bound ∑ R(r) * (R(r) - 1) ≤ S₂ + 2 * n₀ * (crossing A B N + 1)
   have hsum_R_fact : ∑ r ∈ Finset.range N, R r * (R r - 1) ≤ S₂ + 2 * n₀ * (crossing A B N + 1) := by
     let rj : ℕ → ℕ := fun n => ((SA ×ˢ SB).filter (fun p => p.1 + p.2 = n)).card
@@ -199,7 +208,8 @@ theorem diff_exceptional_bound {A B : Set ℕ} {n₀ N : ℕ}
             have heq : a + b = r + N := by
               have h1 : (a + b - N) < N := by omega
               have h2 : (a + b) % N = a + b - N := by
-                rw [show a + b = (a + b - N) + N by omega, Nat.add_mod_right, Nat.mod_eq_of_lt h1]
+                conv_lhs => rw [show a + b = (a + b - N) + N by omega]
+                rw [Nat.add_mod_right, Nat.mod_eq_of_lt h1]
               omega
             exact ⟨⟨⟨ha, haA⟩, ⟨hb, hbB⟩⟩, heq⟩
         · rintro (⟨h1, heq⟩ | ⟨h1, heq⟩)
@@ -222,9 +232,9 @@ theorem diff_exceptional_bound {A B : Set ℕ} {n₀ N : ℕ}
       have hsplit0 : ∑ r ∈ Finset.range N, rj (r + N) =
           rj N + ∑ r ∈ Finset.Ico 1 N, rj (r + N) := by
         rw [← Finset.sum_range_add_sum_Ico _ hN_pos]
-        simp [Finset.sum_range_one]
+        simp
       rw [hsplit0]
-      have h0 : rj N ≤ 1 := hrj_hi_le1 0 (Finset.mem_range.mpr hN_pos)
+      have h0 : rj N ≤ 1 := by simpa using hrj_hi_le1 0 (Finset.mem_range.mpr hN_pos)
       have htail : ∑ r ∈ Finset.Ico 1 N, rj (r + N) ≤ crossing A B N := by
         unfold crossing
         rw [← hSA_eq, ← hSB_eq]
@@ -255,6 +265,7 @@ theorem diff_exceptional_bound {A B : Set ℕ} {n₀ N : ℕ}
         rcases eq_or_ne (rj r) 0 with hr0 | hrne
         · rw [hr0]; simp
         · have : (rj r + 1) * (rj r + 1 - 1) = rj r * (rj r - 1) + 2 * rj r := by
+            rw [Nat.add_sub_cancel]
             have hge : 1 ≤ rj r := Nat.one_le_iff_ne_zero.mpr hrne
             zify [hge]; ring
           rw [this, mul_one]
@@ -264,7 +275,9 @@ theorem diff_exceptional_bound {A B : Set ℕ} {n₀ N : ℕ}
       have htail0 : ∑ r ∈ Finset.Ico n₀ N, rj r * (rj r - 1) = 0 := by
         refine Finset.sum_eq_zero fun r hr_mem => ?_
         have hle1 : rj r ≤ 1 := le_trans (hrj_le r) (by rw [hr r (Finset.mem_Ico.mp hr_mem).1])
-        rcases Nat.le_one_iff_eq_zero_or_eq_one.mp hle1 with h0 | h1 <;> simp [h0, h1]
+        rcases Nat.le_one_iff_eq_zero_or_eq_one.mp hle1 with h0 | h1
+        · simp [h0]
+        · simp [h1]
       rw [htail0, add_zero]
       refine Finset.sum_le_sum fun r _ => ?_
       have hle := hrj_le r
@@ -277,13 +290,13 @@ theorem diff_exceptional_bound {A B : Set ℕ} {n₀ N : ℕ}
       _ ≤ S₂ + 2 * n₀ * (crossing A B N + 1) :=
           Nat.add_le_add hsum_lo (Nat.mul_le_mul_left _ hsum_hi)
   -- 4. Combine via 1_{D(r)=0} ≤ 1 - D(r) + D(r)*(D(r)-1) in ℤ!
-  have hfact_eq : (∑ r ∈ Finset.range N, (D r * (D r - 1) : ℤ)) =
-      ∑ r ∈ Finset.range N, (R r * (R r - 1) : ℤ) := by
-    have hD_rew : ∀ r, (D r * (D r - 1) : ℤ) = (D r : ℤ) * (D r : ℤ) - (D r : ℤ) := by
+  have hfact_eq : (∑ r ∈ Finset.range N, ((D r * (D r - 1) : ℕ) : ℤ)) =
+      ∑ r ∈ Finset.range N, ((R r * (R r - 1) : ℕ) : ℤ) := by
+    have hD_rew : ∀ r, ((D r * (D r - 1) : ℕ) : ℤ) = (D r : ℤ) * (D r : ℤ) - (D r : ℤ) := by
       intro r; rcases eq_or_ne (D r) 0 with h0 | hne
       · simp [h0]
       · have : 1 ≤ D r := Nat.one_le_iff_ne_zero.mpr hne; push_cast [Nat.cast_sub this]; ring
-    have hR_rew : ∀ r, (R r * (R r - 1) : ℤ) = (R r : ℤ) * (R r : ℤ) - (R r : ℤ) := by
+    have hR_rew : ∀ r, ((R r * (R r - 1) : ℕ) : ℤ) = (R r : ℤ) * (R r : ℤ) - (R r : ℤ) := by
       intro r; rcases eq_or_ne (R r) 0 with h0 | hne
       · simp [h0]
       · have : 1 ≤ R r := Nat.one_le_iff_ne_zero.mpr hne; push_cast [Nat.cast_sub this]; ring
@@ -300,20 +313,21 @@ theorem diff_exceptional_bound {A B : Set ℕ} {n₀ N : ℕ}
     congr 1; ext r
     simp only [Finset.mem_filter, D, Finset.card_eq_zero, Finset.eq_empty_iff_forall_notMem,
       Finset.mem_product, Prod.forall]
-    tauto
+    constructor
+    · rintro ⟨hr_m, hall⟩; exact ⟨hr_m, fun a b ⟨⟨ha, hb⟩, heq⟩ => hall a ha b hb heq⟩
+    · rintro ⟨hr_m, hall⟩; exact ⟨hr_m, fun a ha b hb heq => hall a b ⟨⟨ha, hb⟩, heq⟩⟩
   rw [hzero_eq]
   have hineq_z : (((Finset.range N).filter (fun r => D r = 0)).card : ℤ) ≤
       ∑ r ∈ Finset.range N, ((1 : ℤ) - (D r : ℤ) + (D r * (D r - 1) : ℕ)) := by
-    rw [Finset.card_eq_sum_ones, Nat.cast_sum, ← Finset.sum_filter]
-    have hsub : ∑ r ∈ (Finset.range N).filter (fun r => D r = 0), (1 : ℤ) =
+    rw [Finset.card_eq_sum_ones, Nat.cast_sum]
+    have hsub : ∑ _r ∈ (Finset.range N).filter (fun r => D r = 0), ((1 : ℕ) : ℤ) =
         ∑ r ∈ Finset.range N, if D r = 0 then (1 : ℤ) else 0 := by
-      rw [← Finset.sum_filter]
+      simp [Finset.sum_filter]
     rw [hsub]
     refine Finset.sum_le_sum fun r _ => ?_
     split_ifs with h0
     · simp [h0]
     · have hge : 1 ≤ D r := Nat.one_le_iff_ne_zero.mpr h0
-      have : (D r * (D r - 1) : ℕ) = D r * (D r - 1) := rfl
       zify [hge]
       nlinarith
   have hsum_eval : ∑ r ∈ Finset.range N, ((1 : ℤ) - (D r : ℤ) + ((D r * (D r - 1) : ℕ) : ℤ)) =
@@ -325,7 +339,7 @@ theorem diff_exceptional_bound {A B : Set ℕ} {n₀ N : ℕ}
     have hDR : (∑ r ∈ Finset.range N, ((D r * (D r - 1) : ℕ) : ℤ)) =
         ((∑ r ∈ Finset.range N, R r * (R r - 1) : ℕ) : ℤ) := by
       rw [Nat.cast_sum]
-      simpa [Nat.cast_mul] using hfact_eq
+      exact hfact_eq
     rw [hD1, hDR]
   rw [hsum_eval] at hineq_z
   have hRf_z : ((∑ r ∈ Finset.range N, R r * (R r - 1) : ℕ) : ℤ) ≤
@@ -368,12 +382,26 @@ def E_poly (A B : Set ℕ) (N : ℕ) : ℤ[X] :=
 def F_poly (A B : Set ℕ) (n₀ N : ℕ) : ℤ[X] :=
   Q_poly A B n₀ - (1 - Polynomial.X) * A_poly A N * B_poly B N
 
+lemma finset_sum_coeff' {ι : Type*} (s : Finset ι) (f : ι → ℤ[X]) (n : ℕ) :
+    (∑ i ∈ s, f i).coeff n = ∑ i ∈ s, (f i).coeff n := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => simp
+  | @insert a s ha ih => rw [Finset.sum_insert ha, Finset.sum_insert ha, Polynomial.coeff_add, ih]
+
+lemma eval_finset_sum' {ι : Type*} (s : Finset ι) (f : ι → ℤ[X]) (x : ℤ) :
+    (∑ i ∈ s, f i).eval x = ∑ i ∈ s, (f i).eval x := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => simp
+  | @insert a s ha ih => rw [Finset.sum_insert ha, Finset.sum_insert ha, Polynomial.eval_add, ih]
+
 lemma coeff_A_poly (A : Set ℕ) (N n : ℕ) :
     letI := Classical.decPred (· ∈ A)
     (A_poly A N).coeff n = if n ≤ N ∧ n ∈ A then 1 else 0 := by
   classical
   unfold A_poly
-  rw [Polynomial.finset_sum_coeff]
+  rw [finset_sum_coeff']
   simp_rw [Polynomial.coeff_X_pow]
   by_cases h : n ≤ N ∧ n ∈ A
   · rw [if_pos h, Finset.sum_eq_single n]
@@ -395,7 +423,7 @@ lemma coeff_B1_poly (B : Set ℕ) (y T n : ℕ) :
     (B1_poly B y T).coeff n = if y ≤ n ∧ n ≤ y + T ∧ n ∈ B then 1 else 0 := by
   classical
   unfold B1_poly
-  rw [Polynomial.finset_sum_coeff]
+  rw [finset_sum_coeff']
   simp_rw [Polynomial.coeff_X_pow]
   by_cases h : y ≤ n ∧ n ≤ y + T ∧ n ∈ B
   · rw [if_pos h, Finset.sum_eq_single n]
@@ -412,7 +440,7 @@ lemma coeff_B1_poly (B : Set ℕ) (y T n : ℕ) :
 lemma coeff_P_poly (A B : Set ℕ) (n₀ n : ℕ) :
     (P_poly A B n₀).coeff n = if n < n₀ then (rep A B n : ℤ) - 1 else 0 := by
   unfold P_poly
-  rw [Polynomial.finset_sum_coeff]
+  rw [finset_sum_coeff']
   simp_rw [Polynomial.coeff_C_mul, Polynomial.coeff_X_pow]
   by_cases h : n < n₀
   · rw [if_pos h, Finset.sum_eq_single n]
@@ -428,7 +456,7 @@ lemma coeff_P_poly (A B : Set ℕ) (n₀ n : ℕ) :
 lemma Q_poly_coeff_zero {A B : Set ℕ} {n₀ : ℕ} (hn₀ : 1 ≤ n₀) (h0A : 0 ∈ A) (h0B : 0 ∈ B) :
     (Q_poly A B n₀).coeff 0 = 1 := by
   unfold Q_poly
-  rw [Polynomial.coeff_add, Polynomial.coeff_one_zero, Polynomial.coeff_mul_zero]
+  rw [Polynomial.coeff_add, Polynomial.coeff_one_zero, Polynomial.mul_coeff_zero]
   have h1 : (1 - Polynomial.X : ℤ[X]).coeff 0 = 1 := by simp
   have hrep0 : rep A B 0 = 1 := by
     apply le_antisymm
@@ -459,7 +487,7 @@ lemma Q_poly_natDegree_le (A B : Set ℕ) (n₀ : ℕ) :
 lemma eval_one_A_poly (A : Set ℕ) (N : ℕ) :
     (A_poly A N).eval 1 = (count A N : ℤ) := by
   classical
-  simp [A_poly, count, Polynomial.eval_finset_sum]
+  simp [A_poly, count, eval_finset_sum']
 
 lemma eval_one_B_poly (B : Set ℕ) (N : ℕ) :
     (B_poly B N).eval 1 = (count B N : ℤ) := eval_one_A_poly B N
@@ -467,13 +495,13 @@ lemma eval_one_B_poly (B : Set ℕ) (N : ℕ) :
 lemma eval_one_E_poly (A B : Set ℕ) (N : ℕ) :
     (E_poly A B N).eval 1 = (crossing A B N : ℤ) := by
   classical
-  simp [E_poly, crossing, Polynomial.eval_finset_sum]
+  simp [E_poly, crossing, eval_finset_sum']
 
 lemma coeff_E_poly_nonneg (A B : Set ℕ) (N n : ℕ) :
     0 ≤ (E_poly A B N).coeff n := by
   classical
   unfold E_poly
-  rw [Polynomial.finset_sum_coeff]
+  rw [finset_sum_coeff']
   refine Finset.sum_nonneg fun p _ => ?_
   rw [Polynomial.coeff_X_pow]
   split_ifs <;> norm_num
@@ -482,7 +510,7 @@ lemma coeff_E_poly_eq_zero_of_le (A B : Set ℕ) (N n : ℕ) (hn : n ≤ N) :
     (E_poly A B N).coeff n = 0 := by
   classical
   unfold E_poly
-  rw [Polynomial.finset_sum_coeff]
+  rw [finset_sum_coeff']
   refine Finset.sum_eq_zero fun p hp => ?_
   have hgt : N < p.1 + p.2 := (Finset.mem_filter.mp hp).2
   rw [Polynomial.coeff_X_pow, if_neg (by omega)]
@@ -492,7 +520,7 @@ lemma coeff_E_poly_eq_zero_of_gt (A B : Set ℕ) (N n : ℕ)
     (E_poly A B N).coeff n = 0 := by
   classical
   unfold E_poly
-  rw [Polynomial.finset_sum_coeff]
+  rw [finset_sum_coeff']
   refine Finset.sum_eq_zero fun p hp => ?_
   simp only [Finset.mem_filter, Finset.mem_product, Finset.mem_range] at hp
   have ha := le_maxBelow hp.1.1.2 (by omega : p.1 ≤ N)
@@ -507,7 +535,7 @@ lemma coeff_E_poly_eq_card (A B : Set ℕ) (N n : ℕ) (hn : N < n) :
         ((Finset.range (N + 1)).filter (· ∈ B))).filter (fun p => p.1 + p.2 = n)).card := by
   classical
   unfold E_poly
-  rw [Polynomial.finset_sum_coeff]
+  rw [finset_sum_coeff']
   simp_rw [Polynomial.coeff_X_pow]
   rw [Finset.card_eq_sum_ones, Nat.cast_sum, ← Finset.sum_filter]
   refine Finset.sum_congr ?_ (fun _ _ => rfl)
@@ -536,12 +564,12 @@ theorem F_poly_eq_X_pow_sub {A B : Set ℕ} {n₀ N : ℕ}
       unfold A_poly B_poly
       rw [Finset.sum_mul]
       simp_rw [Finset.mul_sum, ← pow_add]
-      rw [← Finset.sum_product', Polynomial.finset_sum_coeff]
+      rw [← Finset.sum_product', finset_sum_coeff']
       simp_rw [Polynomial.coeff_X_pow]
       rw [Finset.card_eq_sum_ones, Nat.cast_sum, ← Finset.sum_filter]
       refine Finset.sum_congr ?_ (fun _ _ => rfl)
       ext p; simp only [Finset.mem_filter]; constructor <;> (rintro ⟨h1, h2⟩; exact ⟨h1, h2.symm⟩)
-    rw [hlhs, Polynomial.coeff_add, Polynomial.coeff_add, Polynomial.finset_sum_coeff]
+    rw [hlhs, Polynomial.coeff_add, Polynomial.coeff_add, finset_sum_coeff']
     simp_rw [Polynomial.coeff_X_pow]
     by_cases hnN : n ≤ N
     · -- For n ≤ N: pairs with a, b ≤ N and a+b = n equal ALL pairs with a+b = n, i.e., rep A B n!
@@ -594,14 +622,17 @@ lemma norm_aeval_F_poly_le {A B : Set ℕ} {n₀ N : ℕ}
     calc ‖(1 : ℂ) - z‖ ≤ ‖(1 : ℂ)‖ + ‖z‖ := norm_sub_le _ _
       _ = 2 := by rw [norm_one, hz]; norm_num
   have hE : ‖Polynomial.aeval z (E_poly A B N)‖ ≤ (crossing A B N : ℝ) := by
-    unfold E_poly crossing
-    rw [map_sum]
-    calc ‖∑ p ∈ _, Polynomial.aeval z (Polynomial.X ^ (p.1 + p.2))‖
-        ≤ ∑ p ∈ _, ‖Polynomial.aeval z (Polynomial.X ^ (p.1 + p.2))‖ := norm_sum_le _ _
-      _ = ∑ _p ∈ _, (1 : ℝ) := by
+    let S := (((Finset.range (N + 1)).filter (· ∈ A)) ×ˢ
+      ((Finset.range (N + 1)).filter (· ∈ B))).filter (fun p => N < p.1 + p.2)
+    have hE_def : E_poly A B N = ∑ p ∈ S, Polynomial.X ^ (p.1 + p.2) := rfl
+    have hc_def : crossing A B N = S.card := rfl
+    rw [hE_def, hc_def, map_sum]
+    calc ‖∑ p ∈ S, Polynomial.aeval z (Polynomial.X ^ (p.1 + p.2))‖
+        ≤ ∑ p ∈ S, ‖Polynomial.aeval z (Polynomial.X ^ (p.1 + p.2))‖ := norm_sum_le _ _
+      _ = ∑ _p ∈ S, (1 : ℝ) := by
           refine Finset.sum_congr rfl fun p _ => ?_
           rw [map_pow, Polynomial.aeval_X, norm_pow, hz, one_pow]
-      _ = _ := by simp
+      _ = (S.card : ℝ) := by simp
   rw [map_sub, map_pow, map_mul, map_sub, map_one, Polynomial.aeval_X]
   calc ‖z ^ (N + 1) - (1 - z) * Polynomial.aeval z (E_poly A B N)‖
       ≤ ‖z ^ (N + 1)‖ + ‖(1 - z) * Polynomial.aeval z (E_poly A B N)‖ := norm_sub_le _ _
@@ -610,6 +641,7 @@ lemma norm_aeval_F_poly_le {A B : Set ℕ} {n₀ N : ℕ}
 
 /-! ### Part 3: Step 2 (Gap Beyond `N`, `y = N + 1 + d`, and Approximate Doubling) -/
 
+set_option maxHeartbeats 800000 in
 /-- **Step 2 (`step2_gap_and_y_bound`):**
 At any large level `N ≥ n₀` with `|Δ| ≤ Δ_max`, `C' ≤ C_max`, `maxBelow A N ≈ 2/3 N`,
 `maxBelow B N ≈ 1/3 N`, and `y := minAbove B N < (4 - η) * maxBelow B N`:
@@ -633,6 +665,7 @@ theorem step2_gap_and_y_bound {A B : Set ℕ} (h : IsAlmostPerfect A B)
       (∀ t ≤ N / 2,
         |((count B (y + t) : ℤ) - count B N - count B t)| ≤
           (∑ n ∈ Finset.range n₀, Int.natAbs ((rep A B n : ℤ) - 1)) + crossing A B N) := by
+  classical
   intro ε
   have hε_pos : 0 < ε := lt_min (by norm_num) (by linarith)
   let S₂ : ℕ := ∑ n ∈ Finset.range n₀, rep A B n * (rep A B n - 1)
@@ -660,6 +693,14 @@ theorem step2_gap_and_y_bound {A B : Set ℕ} (h : IsAlmostPerfect A B)
   -- Notice Ediff bounds the exceptional residue set at level N
   set SA := (Finset.range N).filter (· ∈ A)
   set SB := (Finset.range N).filter (· ∈ B)
+  have hSA_card : SA.card = count A N := by
+    unfold count; congr 1; ext x
+    simp only [SA, Finset.mem_filter, Finset.mem_range]
+    exact ⟨fun ⟨h1, h2⟩ => ⟨by omega, h2⟩, fun ⟨h1, h2⟩ => ⟨by have : x ≠ N := fun e => hNA_not (e ▸ h2); omega, h2⟩⟩
+  have hSB_card : SB.card = count B N := by
+    unfold count; congr 1; ext x
+    simp only [SB, Finset.mem_filter, Finset.mem_range]
+    exact ⟨fun ⟨h1, h2⟩ => ⟨by omega, h2⟩, fun ⟨h1, h2⟩ => ⟨by have : x ≠ N := fun e => hNB_not (e ▸ h2); omega, h2⟩⟩
   have hSA_sub : ∀ a ∈ SA, a ≤ maxBelow A N ∧ a ∈ A := fun a ha => by
     simp only [SA, Finset.mem_filter, Finset.mem_range] at ha
     exact ⟨le_maxBelow ha.2 (by omega), ha.2⟩
@@ -670,6 +711,8 @@ theorem step2_gap_and_y_bound {A B : Set ℕ} (h : IsAlmostPerfect A B)
     have hΔ_nat : Int.natAbs ((count A N * count B N : ℤ) - N) ≤ Δ_max := by
       have := Int.abs_eq_natAbs ((count A N * count B N : ℤ) - N)
       omega
+    have hmul_le : 2 * n₀ * (crossing A B N + 1) ≤ 2 * n₀ * (C_max + 1) :=
+      Nat.mul_le_mul_left _ (Nat.add_le_add_right hcross 1)
     exact le_trans hdiff (by dsimp [Ediff, S₂]; omega)
   set aN := maxBelow A N
   set bN := maxBelow B N
@@ -735,14 +778,14 @@ theorem step2_gap_and_y_bound {A B : Set ℕ} (h : IsAlmostPerfect A B)
     -- Note y < (4 - η) bN < (4 - η)(1/3 + ε) N < (4/3 - η/6) N, so y + aN - N < N!
     have hy_lt : (y : ℝ) < (4 / 3 - η / 6) * (N : ℝ) := by
       have hη_le : η ≤ 4 := by
-        -- Since y > N and y < (4 - η) bN with bN < 2/5 N, 4 - η > 0!
-        have hb_pos : (0 : ℝ) < (bN : ℝ) := by linarith
+        -- Since y > N and y < (4 - η) bN with bN > 0, 4 - η > 0!
+        have hb_pos : (0 : ℝ) < (bN : ℝ) := by nlinarith only [hb_lo, hε_le30, hN_pos]
         have h1 : (N : ℝ) < (4 - η) * (bN : ℝ) := lt_trans (by exact_mod_cast hN_lt_y) hy_est
-        nlinarith
+        nlinarith only [h1, hb_pos, hN_pos]
       calc (y : ℝ) < (4 - η) * (bN : ℝ) := hy_est
-        _ ≤ (4 - η) * ((1 / 3 + ε) * (N : ℝ)) := by nlinarith
+        _ ≤ (4 - η) * ((1 / 3 + ε) * (N : ℝ)) := by nlinarith only [hb_hi, hη_le]
         _ = (4 / 3 - η / 3 + (4 - η) * ε) * (N : ℝ) := by ring
-        _ ≤ (4 / 3 - η / 6) * (N : ℝ) := by nlinarith
+        _ ≤ (4 / 3 - η / 6) * (N : ℝ) := by nlinarith only [hε_leη, hη, hη_le, hN_pos]
     -- Every a ∈ A ∩ (N, 2N - aN - 1] has bN - N < y - a < N - aN!
     set A_mid := (Finset.Ioc N (2 * N - aN - 1)).filter (· ∈ A)
     set B_mid := (Finset.Ioc N (2 * N - aN - 1)).filter (· ∈ B)
@@ -1038,12 +1081,8 @@ theorem step2_gap_and_y_bound {A B : Set ℕ} (h : IsAlmostPerfect A B)
       omega
     -- Convolution identity: (g₁ - g) * h1 = -(g * etilde) - (g₁ * p)
     have hident : conv (fun k => g₁ k - g k) h1 t = -conv g etilde t - conv g₁ p t := by
-      have h1' : conv g₁ (conv f g) t = conv g (conv f g₁) t := by
-        rw [← conv_assoc, conv_comm g₁ f, conv_assoc, conv_comm f g₁, ← conv_assoc, conv_comm g f,
-            conv_assoc, conv_comm g g₁]
-      -- Cleaner: g₁ * (f * g) = (g₁ * f) * g = (f * g₁) * g = g * (f * g₁)
       have hassoc : conv g₁ (conv f g) t = conv g (conv f g₁) t := by
-        rw [← conv_assoc, conv_comm g₁ f, conv_assoc, conv_comm (conv f g₁) g]
+        rw [← conv_assoc, conv_comm_fun g₁ f, conv_comm (conv f g₁) g]
       have h2' : conv g₁ (conv f g) t = conv g₁ (fun k => h1 k + p k) t :=
         conv_congr_le (fun _ _ => rfl) (fun k hk => hfg k (by omega))
       have h3' : conv g (conv f g₁) t = conv g (fun k => h1 k - etilde k) t :=
@@ -1079,7 +1118,7 @@ theorem step2_gap_and_y_bound {A B : Set ℕ} (h : IsAlmostPerfect A B)
           rw [hpart, Finset.card_union_of_disjoint hdisj]
         have hsum_Icc : ∑ j ∈ Finset.range (t + 1), g₁ j =
             (((Finset.Icc y (y + t)).filter (· ∈ B)).card : ℤ) := by
-          rw [Finset.card_eq_sum_ones, Nat.cast_sum, ← Finset.sum_filter]
+          rw [Finset.card_eq_sum_ones, Nat.cast_sum, Finset.sum_filter]
           refine Finset.sum_bij (fun j _ => y + j) ?_ ?_ ?_ ?_
           · intro j hj; simp only [Finset.mem_Icc, Finset.mem_range] at hj ⊢; omega
           · intro j₁ _ j₂ _ heq; omega
@@ -1176,6 +1215,7 @@ theorem step2_gap_and_y_bound {A B : Set ℕ} (h : IsAlmostPerfect A B)
 
 /-! ### Part 4: Step 3 (Exact Polynomial Doubling & `K`-Fold Iteration) -/
 
+set_option maxHeartbeats 800000 in
 /-- **Step 3 (`step3_polynomial_doubling`):**
 At any large Type B-double level `N` satisfying the hypotheses of Step 2:
 1. `F_N` has `ord₀(F_N) = y` with `[X^y] F_N = 1` (explicitly handling both `d = 0` and `d ≥ 1`).
@@ -1221,13 +1261,16 @@ theorem step3_polynomial_doubling {A B : Set ℕ} (h : IsAlmostPerfect A B)
   classical
   intro ε
   obtain ⟨N₂, hN₂⟩ := step2_gap_and_y_bound h h0A h0B hn₀ hr hη Δ_max C_max
-  let N₃ := max N₂ (max (20 * (n₀ + C_max + 20)) 200)
+  let P1 : ℕ := ∑ n ∈ Finset.range n₀, Int.natAbs ((rep A B n : ℤ) - 1)
+  let K_B : ℕ := 2 * (P1 + C_max)
+  let N₃ := max N₂ (max (30 * (n₀ + C_max + (K_B + 1) * n₀ + 20)) 200)
   refine ⟨N₃, fun N hN hΔ hcross ha_est hb_est hy_est => ?_⟩
   intro y d N' B₁ F₁
   have hN_ge2 : N₂ ≤ N := le_trans (le_max_left _ _) hN
-  have hN_big : 20 * (n₀ + C_max + 20) ≤ N := le_trans (le_trans (le_max_left _ _) (le_max_right _ _)) hN
+  have hN_big : 30 * (n₀ + C_max + (K_B + 1) * n₀ + 20) ≤ N :=
+    le_trans (le_trans (le_max_left _ _) (le_max_right _ _)) hN
   have hN_200 : 200 ≤ N := le_trans (le_trans (le_max_right _ _) (le_max_right _ _)) hN
-  obtain ⟨hA_gap, hy_bnd, _⟩ := hN₂ N hN_ge2 hΔ hcross ha_est hb_est hy_est
+  obtain ⟨hA_gap, hy_bnd, hB_approx⟩ := hN₂ N hN_ge2 hΔ hcross ha_est hb_est hy_est
   obtain ⟨hy_mem, hN_lt_y, hy_min⟩ := minAbove_spec h.B_inf N
   set aN := maxBelow A N
   set bN := maxBelow B N
@@ -1283,7 +1326,7 @@ theorem step3_polynomial_doubling {A B : Set ℕ} (h : IsAlmostPerfect A B)
       · rw [if_neg (by omega), coeff_E_poly_eq_zero_of_le A B N n hleN]
         rcases n with _ | m
         · simp
-        · rw [if_neg (by omega), coeff_E_poly_eq_zero_of_le A B N m (by omega)]; ring
+        · rw [if_neg (by omega), Nat.add_sub_cancel, coeff_E_poly_eq_zero_of_le A B N m (by omega)]; ring
       · push_neg at hleN
         by_cases hEq : n = N + 1
         · subst hEq
@@ -1329,11 +1372,13 @@ theorem step3_polynomial_doubling {A B : Set ℕ} (h : IsAlmostPerfect A B)
         intro b hb
         rw [Polynomial.coeff_add, coeff_B_poly, coeff_B1_poly]
         by_cases hbN : b ≤ N
-        · rw [if_neg (by omega), add_zero]; simp [hbN]
+        · have hnot : ¬ (y ≤ b ∧ b ≤ y + N / 2 ∧ b ∈ B) := by omega
+          rw [if_neg hnot, add_zero]; simp [hbN]
         · push_neg at hbN
-          rw [if_neg (by omega), zero_add]
+          have hnot : ¬ (b ≤ N ∧ b ∈ B) := by omega
+          rw [if_neg hnot, zero_add]
           by_cases hbB : b ∈ B
-          · have hby := hy_min b hbB hbN
+          · have hby : y ≤ b := hy_min b hbB hbN
             simp [hby, hb, hbB]
           · simp [hbB]
       rw [Polynomial.coeff_mul, ← conv_indZ_eq_rep]
@@ -1399,54 +1444,145 @@ theorem step3_polynomial_doubling {A B : Set ℕ} (h : IsAlmostPerfect A B)
       rw [hF1_ord p.2 (by omega), mul_zero]
     rw [h1, h2, sub_self]
   -- Hence (Q * B₁).coeff n = 0 for all aN + 2*bN + 1 < n ≤ y + N / 2!
-  -- Using Q.coeff 0 = 1, prove B₁.coeff m = 0 for all m > aN + 2*bN + 1 + n₀!
-  have hgap_num : aN + 2 * bN + 1 + 2 * n₀ < y + N / 2 := by
-    have h1 : (aN : ℝ) + 2 * (bN : ℝ) + 1 + 2 * (n₀ : ℝ) < (y : ℝ) + ((N / 2 : ℕ) : ℝ) := by
+  -- Using Step 2(3), #(B ∩ (y + bN, y + N/2]) ≤ K_B = 2 * (P1 + C_max).
+  -- By pigeonhole over K_B + 1 disjoint blocks of length n₀ inside (M₀, y + N/2],
+  -- there exists T₀ ≥ M₀ with T₀ + n₀ ≤ y + N/2 and B ∩ (T₀, T₀ + n₀] = ∅!
+  -- Strong induction upwards on m > T₀ then forces B₁.coeff m = 0 for ALL m > T₀!
+  set M₀ : ℕ := max (aN + 2 * bN + 1) (y + bN)
+  have hM0_room : M₀ + (K_B + 1) * n₀ ≤ y + N / 2 := by
+    have h1 : (M₀ : ℝ) + (((K_B + 1) * n₀ : ℕ) : ℝ) < (y : ℝ) + ((N / 2 : ℕ) : ℝ) := by
       have hy_r : (N : ℝ) < (y : ℝ) := by exact_mod_cast hN_lt_y
+      have hy_hi_r : (y : ℝ) ≤ (N : ℝ) + 1 + (C_max : ℝ) := by
+        exact_mod_cast (le_trans hy_bnd.2 (by omega : N + 1 + crossing A B N ≤ N + 1 + C_max))
       have hhalf : (N : ℝ) / 2 - 1 ≤ ((N / 2 : ℕ) : ℝ) := by
         have : N ≤ 2 * (N / 2) + 1 := by omega
         have : (N : ℝ) ≤ 2 * ((N / 2 : ℕ) : ℝ) + 1 := by exact_mod_cast this
         linarith
-      have hn0_r : 20 * (n₀ : ℝ) ≤ (N : ℝ) := by exact_mod_cast (show 20 * n₀ ≤ N by omega)
-      nlinarith
-    exact_mod_cast h1
-  have hB1_zero_hi : ∀ m, aN + 2 * bN + 1 < m → B₁.coeff m = 0 := by
-    intro m hm
-    by_cases hm_le : m ≤ y + N / 2
-    · -- Strong induction on m > aN + 2*bN + 1:Wait! To peel off Q * B₁ at m, we need m > aN + 2*bN + 1 + n₀?
-      -- Wait: NO! If B₁ has NO terms in (aN + 2*bN + 1 + n₀, y + N/2] we only need deg(Q * B₁) < y + N/2 + 1!
-      -- Let's prove B₁.coeff m = 0 for m > aN + 2*bN + 1 + n₀ first (which already gives deg(Q * B₁) ≤ aN + 2*bN + 1 + 2*n₀ < y + N/2)!
-      -- Wait: let's state `hB1_zero_hi` for `m > aN + 2*bN + 1 + n₀`!
-      exfalso; exact absurd hm (by omega)
-    · rw [coeff_B1_poly, if_neg (by omega)]
-  -- Clean version: prove B₁.coeff m = 0 for ALL m > aN + 2*bN + 1 + n₀!
-  clear hB1_zero_hi
-  have hB1_deg : ∀ m > aN + 2 * bN + 1 + n₀, B₁.coeff m = 0 := by
+      have hbig_r : 30 * ((n₀ : ℝ) + (C_max : ℝ) + (((K_B + 1) * n₀ : ℕ) : ℝ) + 20) ≤ (N : ℝ) := by
+        exact_mod_cast hN_big
+      have hM0_le : (M₀ : ℝ) ≤ max ((aN : ℝ) + 2 * (bN : ℝ) + 1) ((y : ℝ) + (bN : ℝ)) := by
+        dsimp [M₀]; rcases le_total (aN + 2 * bN + 1) (y + bN) with hle | hle
+        · rw [max_eq_right hle]; exact le_trans (by push_cast; rfl) (le_max_right _ _)
+        · rw [max_eq_left hle]; exact le_trans (by push_cast; rfl) (le_max_left _ _)
+      have hn0_nn : (0 : ℝ) ≤ (n₀ : ℝ) := Nat.cast_nonneg _
+      have hC_nn : (0 : ℝ) ≤ (C_max : ℝ) := Nat.cast_nonneg _
+      have hbr1 : (aN : ℝ) + 2 * (bN : ℝ) + 1 + (((K_B + 1) * n₀ : ℕ) : ℝ) < (y : ℝ) + ((N / 2 : ℕ) : ℝ) := by
+        nlinarith only [ha_hi, hb_hi, hy_r, hhalf, hbig_r, hε_le, hN_pos, hn0_nn, hC_nn]
+      have hbr2 : (y : ℝ) + (bN : ℝ) + (((K_B + 1) * n₀ : ℕ) : ℝ) < (y : ℝ) + ((N / 2 : ℕ) : ℝ) := by
+        nlinarith only [hb_hi, hy_hi_r, hhalf, hbig_r, hε_le, hN_pos, hn0_nn, hC_nn]
+      rcases max_cases ((aN : ℝ) + 2 * (bN : ℝ) + 1) ((y : ℝ) + (bN : ℝ)) with ⟨hm, _⟩ | ⟨hm, _⟩ <;> linarith
+    exact le_of_lt (by exact_mod_cast h1)
+  have hbN_le_half : bN ≤ N / 2 := by
+    have h1 : 2 * (bN : ℝ) < (N : ℝ) := by nlinarith only [hb_hi, hε_le, hN_pos]
+    have h2 : 2 * bN < N := by exact_mod_cast h1
+    omega
+  have hB_count_tail : ((Finset.Ioc M₀ (M₀ + (K_B + 1) * n₀)).filter (· ∈ B)).card ≤ K_B := by
+    have hcount_eq : ∀ t, bN ≤ t → t ≤ N → count B t = count B N := by
+      intro t ht1 ht2
+      unfold count; congr 1; ext b
+      simp only [Finset.mem_filter, Finset.mem_range]
+      exact ⟨fun ⟨h1, h2⟩ => ⟨by omega, h2⟩, fun ⟨h1, h2⟩ => ⟨by have := le_maxBelow h2 (by omega : b ≤ N); omega, h2⟩⟩
+    have happrox1 := hB_approx bN hbN_le_half
+    have happrox2 := hB_approx (N / 2) (le_refl _)
+    rw [hcount_eq bN (le_refl _) (maxBelow_le B N)] at happrox1
+    rw [hcount_eq (N / 2) hbN_le_half (Nat.div_le_self N 2)] at happrox2
+    have hdiff_KB : count B (y + N / 2) - count B (y + bN) ≤ K_B := by
+      have h1 := (abs_le.mp happrox1).1
+      have h2 := (abs_le.mp happrox2).2
+      have h3 : (count B (y + N / 2) : ℤ) - (count B (y + bN) : ℤ) ≤ 2 * ((P1 : ℤ) + (C_max : ℤ)) := by
+        dsimp [P1]; omega
+      dsimp [K_B]; omega
+    have hsub_Ioc : (Finset.Ioc M₀ (M₀ + (K_B + 1) * n₀)).filter (· ∈ B) ⊆
+        (Finset.Ioc (y + bN) (y + N / 2)).filter (· ∈ B) := by
+      intro b hb; simp only [Finset.mem_filter, Finset.mem_Ioc] at hb ⊢
+      have hyb : y + bN ≤ M₀ := le_max_right _ _
+      exact ⟨⟨by omega, by omega⟩, hb.2⟩
+    have hpart_B : ((Finset.range (y + bN + 1)).filter (· ∈ B)).card +
+        ((Finset.Ioc (y + bN) (y + N / 2)).filter (· ∈ B)).card =
+        ((Finset.range (y + N / 2 + 1)).filter (· ∈ B)).card := by
+      rw [← Finset.card_union_of_disjoint]
+      · congr 1; ext b
+        simp only [Finset.mem_union, Finset.mem_filter, Finset.mem_range, Finset.mem_Ioc]
+        exact ⟨fun h => by rcases h with ⟨h1, h2⟩ | ⟨⟨_, h1⟩, h2⟩ <;> exact ⟨by omega, h2⟩,
+               fun ⟨h1, h2⟩ => by by_cases hb : b ≤ y + bN; exact Or.inl ⟨by omega, h2⟩; exact Or.inr ⟨⟨by omega, by omega⟩, h2⟩⟩
+      · rw [Finset.disjoint_left]; intro b h1 h2
+        simp only [Finset.mem_filter, Finset.mem_range, Finset.mem_Ioc] at h1 h2; omega
+    have hcard_Ioc : ((Finset.Ioc (y + bN) (y + N / 2)).filter (· ∈ B)).card ≤ K_B := by
+      unfold count at hdiff_KB; omega
+    exact le_trans (Finset.card_le_card hsub_Ioc) hcard_Ioc
+  -- Pigeonhole: some block (M₀ + r*n₀, M₀ + (r+1)*n₀] with r ≤ K_B contains ZERO elements of B!
+  have hex_gap : ∃ T₀ : ℕ, M₀ ≤ T₀ ∧ T₀ + n₀ ≤ y + N / 2 ∧
+      ∀ m, T₀ < m → m ≤ T₀ + n₀ → m ∉ B := by
+    let blk : ℕ → Finset ℕ := fun r => (Finset.Ioc (M₀ + r * n₀) (M₀ + (r + 1) * n₀)).filter (· ∈ B)
+    have hex_r : ∃ r ∈ Finset.range (K_B + 1), (blk r).card = 0 := by
+      by_contra hall; push_neg at hall
+      have hge1 : ∀ r ∈ Finset.range (K_B + 1), 1 ≤ (blk r).card := fun r hr_m =>
+        Nat.one_le_iff_ne_zero.mpr (hall r hr_m)
+      have hdisj : Set.PairwiseDisjoint (Finset.range (K_B + 1) : Set ℕ) blk := by
+        intro r₁ _ r₂ _ hne
+        rw [Finset.disjoint_left]; intro x hx₁ hx₂
+        simp only [blk, Finset.mem_filter, Finset.mem_Ioc] at hx₁ hx₂
+        rcases lt_or_gt_of_ne hne with hlt | hlt
+        · have : (r₁ + 1) * n₀ ≤ r₂ * n₀ := Nat.mul_le_mul_right n₀ hlt
+          omega
+        · have : (r₂ + 1) * n₀ ≤ r₁ * n₀ := Nat.mul_le_mul_right n₀ hlt
+          omega
+      have hsub_u : (Finset.range (K_B + 1)).biUnion blk ⊆
+          (Finset.Ioc M₀ (M₀ + (K_B + 1) * n₀)).filter (· ∈ B) := by
+        intro x hx
+        rcases Finset.mem_biUnion.mp hx with ⟨r, hr_m, hxr⟩
+        have hr_lt : r < K_B + 1 := Finset.mem_range.mp hr_m
+        simp only [blk, Finset.mem_filter, Finset.mem_Ioc] at hxr ⊢
+        have : (r + 1) * n₀ ≤ (K_B + 1) * n₀ := Nat.mul_le_mul_right n₀ hr_lt
+        exact ⟨⟨by omega, by omega⟩, hxr.2⟩
+      have hsum_le : K_B + 1 ≤ K_B := calc
+        K_B + 1 = ∑ _r ∈ Finset.range (K_B + 1), 1 := by simp
+        _ ≤ ∑ r ∈ Finset.range (K_B + 1), (blk r).card := Finset.sum_le_sum hge1
+        _ = ((Finset.range (K_B + 1)).biUnion blk).card := (Finset.card_biUnion hdisj).symm
+        _ ≤ ((Finset.Ioc M₀ (M₀ + (K_B + 1) * n₀)).filter (· ∈ B)).card := Finset.card_le_card hsub_u
+        _ ≤ K_B := hB_count_tail
+      omega
+    obtain ⟨r, hr_m, hr0⟩ := hex_r
+    have hr_lt : r < K_B + 1 := Finset.mem_range.mp hr_m
+    have hmul_le : (r + 1) * n₀ ≤ (K_B + 1) * n₀ := Nat.mul_le_mul_right n₀ hr_lt
+    refine ⟨M₀ + r * n₀, by omega, by rw [add_assoc, ← add_one_mul]; omega, fun m hm1 hm2 hmB => ?_⟩
+    have hmem : m ∈ blk r := by
+      simp only [blk, Finset.mem_filter, Finset.mem_Ioc]
+      refine ⟨⟨hm1, ?_⟩, hmB⟩
+      rw [add_assoc, ← add_one_mul] at hm2; exact hm2
+    have hne : (blk r).Nonempty := ⟨m, hmem⟩
+    exact absurd hr0 (Finset.card_pos.mpr hne).ne'
+  obtain ⟨T₀, hT0_ge, hT0_hi, hT0_gap⟩ := hex_gap
+  -- Strong induction upwards on m > T₀: B₁.coeff m = 0 for ALL m > T₀!
+  have hB1_deg : ∀ m > T₀, B₁.coeff m = 0 := by
     intro m
     induction m using Nat.strong_induction_on with
     | ind m ih =>
       intro hm
-      by_cases hm_le : m ≤ y + N / 2
-      · -- Compute (Q * B₁).coeff m = 0 (since m > aN + 2*bN + 1 and m ≤ y + N / 2!)
-        have hQB0 : (Q_poly A B n₀ * B₁).coeff m = 0 := by
-          have h1 := congrArg (fun P : ℤ[X] => P.coeff m) halg
-          rw [Polynomial.coeff_sub, hBF_deg m (by omega), sub_zero, hRHS_ord m hm_le] at h1
-          exact h1
-        rw [Polynomial.coeff_mul] at hQB0
-        have hsplit : ∑ p ∈ Finset.antidiagonal m, (Q_poly A B n₀).coeff p.1 * B₁.coeff p.2 =
-            (Q_poly A B n₀).coeff 0 * B₁.coeff m := by
-          rw [Finset.sum_eq_single (0, m)]
-          · intro ⟨i, j⟩ hij hne
-            have hij_eq := Finset.mem_antidiagonal.mp hij
-            by_cases hi_gt : n₀ < i
-            · rw [Polynomial.coeff_eq_zero_of_natDegree_lt (lt_of_le_of_lt (Q_poly_natDegree_le A B n₀) hi_gt), zero_mul]
-            · have hi_pos : 0 < i := by
-                by_contra hi0; exact hne (Prod.ext (by omega) (by omega))
-              rw [ih j (by omega) (by omega), mul_zero]
-          · intro hnot; exfalso; exact hnot (Finset.mem_antidiagonal.mpr (zero_add m))
-        rw [hsplit, Q_poly_coeff_zero hn₀ h0A h0B, one_mul] at hQB0
-        exact hQB0
-      · rw [coeff_B1_poly, if_neg (by omega)]
+      by_cases hm_gap : m ≤ T₀ + n₀
+      · rw [coeff_B1_poly, if_neg]; rintro ⟨_, _, hmB⟩; exact hT0_gap m hm hm_gap hmB
+      · by_cases hm_le : m ≤ y + N / 2
+        · -- Compute (Q * B₁).coeff m = 0 (since m > T₀ ≥ M₀ ≥ aN + 2*bN + 1 and m ≤ y + N / 2!)
+          have hQB0 : (Q_poly A B n₀ * B₁).coeff m = 0 := by
+            have h1 := congrArg (fun P : ℤ[X] => P.coeff m) halg
+            have hm_gt_BF : aN + 2 * bN + 1 < m := lt_of_le_of_lt (le_trans (le_max_left _ _) hT0_ge) hm
+            rw [Polynomial.coeff_sub, hBF_deg m hm_gt_BF, sub_zero, hRHS_ord m hm_le] at h1
+            exact h1
+          rw [Polynomial.coeff_mul] at hQB0
+          have hsplit : ∑ p ∈ Finset.antidiagonal m, (Q_poly A B n₀).coeff p.1 * B₁.coeff p.2 =
+              (Q_poly A B n₀).coeff 0 * B₁.coeff m := by
+            rw [Finset.sum_eq_single (0, m)]
+            · intro ⟨i, j⟩ hij hne
+              have hij_eq := Finset.mem_antidiagonal.mp hij
+              by_cases hi_gt : n₀ < i
+              · rw [Polynomial.coeff_eq_zero_of_natDegree_lt (lt_of_le_of_lt (Q_poly_natDegree_le A B n₀) hi_gt), zero_mul]
+              · have hi_pos : 0 < i := by
+                  by_contra hi0; exact hne (Prod.ext (by omega) (by omega))
+                rw [ih j (by omega) (by omega), mul_zero]
+            · intro hnot; exfalso; exact hnot (Finset.mem_antidiagonal.mpr (zero_add m))
+          rw [hsplit, Q_poly_coeff_zero hn₀ h0A h0B, one_mul] at hQB0
+          exact hQB0
+        · rw [coeff_B1_poly, if_neg (by omega)]
   -- Now LHS has ALL coeffs zero above y + N / 2, and RHS has ALL coeffs zero on [0, y + N / 2]!
   -- Hence BOTH SIDES ARE IDENTICALLY ZERO!!
   have hQB1_eq : Q_poly A B n₀ * B₁ = B_poly B N * F_poly A B n₀ N := by
@@ -1455,11 +1591,14 @@ theorem step3_polynomial_doubling {A B : Set ℕ} (h : IsAlmostPerfect A B)
     by_cases hn : n ≤ y + N / 2
     · rw [halg, hRHS_ord n hn, Polynomial.coeff_zero]
     · push_neg at hn
-      rw [Polynomial.coeff_sub, hBF_deg n (by omega), sub_zero, Polynomial.coeff_zero]
+      have hn_gt_BF : aN + 2 * bN + 1 < n := by
+        have h1 : aN + 2 * bN + 1 ≤ M₀ := le_max_left _ _
+        omega
+      rw [Polynomial.coeff_sub, hBF_deg n hn_gt_BF, sub_zero, Polynomial.coeff_zero]
       apply Polynomial.coeff_eq_zero_of_natDegree_lt
       calc (Q_poly A B n₀ * B₁).natDegree
           ≤ (Q_poly A B n₀).natDegree + B₁.natDegree := Polynomial.natDegree_mul_le
-        _ ≤ n₀ + (aN + 2 * bN + 1 + n₀) := Nat.add_le_add (Q_poly_natDegree_le A B n₀)
+        _ ≤ n₀ + T₀ := Nat.add_le_add (Q_poly_natDegree_le A B n₀)
             (Polynomial.natDegree_le_iff_coeff_eq_zero.mpr hB1_deg)
         _ < n := by omega
   have hFB1_eq : F_poly A B n₀ N * B₁ = B_poly B N * F₁ := by
@@ -1601,21 +1740,26 @@ theorem step3_polynomial_doubling {A B : Set ℕ} (h : IsAlmostPerfect A B)
   have hApoly_eq : A_poly A N' = A_poly A N := by
     ext n; rw [coeff_A_poly, coeff_A_poly]
     by_cases hn : n ≤ N'
-    · simp [hn, hA_N' n hn]
+    · by_cases ha : n ∈ A
+      · have haN : n ≤ N := ((hA_N' n hn).mp ha).1
+        simp [hn, ha, haN]
+      · simp [ha]
     · simp [hn, show ¬ n ≤ N by omega]
   have hBpoly_eq : B_poly B N' = B_poly B N + B₁ := by
     ext n; rw [Polynomial.coeff_add, coeff_B_poly, coeff_B_poly, coeff_B1_poly]
     by_cases hn : n ≤ N'
-    · rw [show (n ≤ N' ∧ n ∈ B) ↔ ((n ≤ N ∧ n ∈ B) ∨ (y ≤ n ∧ n ≤ y + N / 2 ∧ n ∈ B)) by
-        constructor
-        · rintro ⟨_, hb⟩; exact (hB_N' n hn).mp hb
-        · rintro h; exact ⟨hn, (hB_N' n hn).mpr h⟩]
-      by_cases h1' : n ≤ N ∧ n ∈ B
-      · rw [if_pos (Or.inl h1'), if_pos h1', if_neg (by omega)]; ring
-      · rw [if_neg h1', zero_add]
-        by_cases h2' : y ≤ n ∧ n ≤ y + N / 2 ∧ n ∈ B
-        · rw [if_pos (Or.inr h2'), if_pos h2']
-        · rw [if_neg (by tauto), if_neg h2']
+    · by_cases hbB : n ∈ B
+      · have hdisj := (hB_N' n hn).mp hbB
+        rw [if_pos ⟨hn, hbB⟩]
+        rcases hdisj with ⟨h1, _⟩ | ⟨h1, h2, _⟩
+        · have hnot : ¬ (y ≤ n ∧ n ≤ y + N / 2 ∧ n ∈ B) := by omega
+          rw [if_pos ⟨h1, hbB⟩, if_neg hnot]; ring
+        · have hnot : ¬ (n ≤ N ∧ n ∈ B) := by omega
+          rw [if_neg hnot, if_pos ⟨h1, h2, hbB⟩]; ring
+      · have h0 : ¬ (n ≤ N' ∧ n ∈ B) := fun h => hbB h.2
+        have h1 : ¬ (n ≤ N ∧ n ∈ B) := fun h => hbB h.2
+        have h2 : ¬ (y ≤ n ∧ n ≤ y + N / 2 ∧ n ∈ B) := fun h => hbB h.2.2
+        rw [if_neg h0, if_neg h1, if_neg h2]; ring
     · rw [if_neg (by omega), if_neg (by omega), if_neg (by omega)]; ring
   have hF_N'_eq : F_poly A B n₀ N' = F₁ := by
     dsimp [F_poly, F₁]; rw [hApoly_eq, hBpoly_eq]
@@ -1755,6 +1899,7 @@ lemma F_poly_comm (A B : Set ℕ) (n₀ N : ℕ) : F_poly B A n₀ N = F_poly A 
   rw [Q_poly_comm]
   ring
 
+set_option maxHeartbeats 800000 in
 /-- **`K`-Fold Polynomial Doubling Iteration (`iterated_polynomial_doubling`):**
 Assume `L = minExcess A B ≥ 1` and `C ≥ 0`. Fix `K ≥ 1`. Then for every sufficiently large
 Type B-double level `N` with `excess = L`, `crossing = C`, and endpoint errors `< ε_K`,
@@ -1778,7 +1923,7 @@ theorem iterated_polynomial_doubling {A B : Set ℕ} (h : IsAlmostPerfect A B)
           ((2 * (C : ℤ) + 2 * L + 1 : ℤ) : ℝ) * ((2 ^ K : ℕ) : ℝ)) := by
   obtain ⟨L', ⟨N_lb, hN_lb⟩, _, hL'_eq⟩ := exists_minExcess_spec h
   have hLL' : L' = L := hL'_eq.symm.trans hL_min
-  subst hLL'
+  rw [hLL'] at hN_lb
   have hlb_AB : ∀ n ≥ N_lb, (1 : ℤ) ≤ (count A n * count B n : ℤ) - n :=
     fun n hn => le_trans hL1 (hN_lb n hn)
   -- Prove general K-step induction alternating (X, Y) ∈ {(A, B), (B, A)}
@@ -1835,9 +1980,9 @@ theorem iterated_polynomial_doubling {A B : Set ℕ} (h : IsAlmostPerfect A B)
       (fun n hn => by simpa [mul_comm] using hκ n hn) Δ_max C_max
     let η := min ηA ηB
     have hη_pos : 0 < η := lt_min hηA hηB
-    obtain ⟨N3A, hstep3A⟩ := step3_polynomial_doubling h h0A h0B hn₀ hr hη Δ_max C_max
+    obtain ⟨N3A, hstep3A⟩ := step3_polynomial_doubling h h0A h0B hn₀ hr hη_pos Δ_max C_max
     obtain ⟨N3B, hstep3B⟩ := step3_polynomial_doubling h.symm h0B h0A hn₀
-      (fun n hn => by rw [rep_comm]; exact hr n hn) hη Δ_max C_max
+      (fun n hn => by rw [rep_comm]; exact hr n hn) hη_pos Δ_max C_max
     let ε_cur := min (min (1 / 30 : ℝ) (η / 24)) (ε_next / 2)
     have hε_cur_pos : 0 < ε_cur := lt_min (lt_min (by norm_num) (by linarith)) (by linarith)
     obtain ⟨M_cnt, hM_cnt⟩ := exists_nat_gt (100 * ((C_max + 2 : ℕ) : ℝ) / ε_next + 10)
@@ -1894,23 +2039,24 @@ theorem iterated_polynomial_doubling {A B : Set ℕ} (h : IsAlmostPerfect A B)
         maxBelow Y N' + (Q_poly X Y n₀).natDegree = maxBelow Y N + (F_poly X Y n₀ N).natDegree := by
       rcases hXY with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
       · have hc := (hcoarseA N hN_NcA hΔ_abs hcross).2.2.1 hb_half
-        have hy_lt : (minAbove B N : ℝ) < (4 - η) * (maxBelow B N : ℝ) := by
+        have hy_lt : (minAbove Y N : ℝ) < (4 - η) * (maxBelow Y N : ℝ) := by
           have hη_le : η ≤ ηA := min_le_left _ _
-          have : (0 : ℝ) ≤ (maxBelow B N : ℝ) := Nat.cast_nonneg _
-          nlinarith [hc.2.2]
+          have hnn : (0 : ℝ) ≤ (maxBelow Y N : ℝ) := Nat.cast_nonneg _
+          nlinarith only [hc.2.2, hη_le, hnn]
         have hs := hstep3A N hN_N3A hΔ_abs hcross ha' hb' hy_lt
         exact ⟨hs.1, hs.2.2.2.2.2.1, hs.2.2.2.2.2.2.2.2.2.2.1, hs.2.2.2.2.2.2.2.2.2.2.2.1,
                hs.2.2.2.2.2.2.2.2.2.2.2.2.1, hs.2.2.2.2.2.2.2.2.2.2.2.2.2.1,
                hs.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, hs.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2⟩
       · have hc := (hcoarseB N hN_NcB hΔ_abs hcross).2.2.1 hb_half
-        have hy_lt : (minAbove A N : ℝ) < (4 - η) * (maxBelow A N : ℝ) := by
+        have hy_lt : (minAbove Y N : ℝ) < (4 - η) * (maxBelow Y N : ℝ) := by
           have hη_le : η ≤ ηB := min_le_right _ _
-          have : (0 : ℝ) ≤ (maxBelow A N : ℝ) := Nat.cast_nonneg _
-          nlinarith [hc.2.2]
+          have hnn : (0 : ℝ) ≤ (maxBelow Y N : ℝ) := Nat.cast_nonneg _
+          nlinarith only [hc.2.2, hη_le, hnn]
         have hs := hstep3B N hN_N3B hΔ_abs hcross ha' hb' hy_lt
         exact ⟨hs.1, hs.2.2.2.2.2.1, hs.2.2.2.2.2.2.2.2.2.2.1, hs.2.2.2.2.2.2.2.2.2.2.2.1,
                hs.2.2.2.2.2.2.2.2.2.2.2.2.1, hs.2.2.2.2.2.2.2.2.2.2.2.2.2.1,
                hs.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, hs.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2⟩
+    clear hcoarseA hcoarseB hstep3A hstep3B
     rcases hstep3 with ⟨hy_bnd, hF_sq, hFN'_eq, hΔ', hcross', hmaxX', hFdeg, hmaxY'⟩
     set y := minAbove Y N
     set d := y - (N + 1)
@@ -1958,9 +2104,15 @@ theorem iterated_polynomial_doubling {A B : Set ℕ} (h : IsAlmostPerfect A B)
         have : 10 * (Δ_max : ℝ) ≤ (N : ℝ) := by exact_mod_cast this
         linarith
       have hC_le : (C_max : ℝ) ≤ ((C_max + 2 : ℕ) : ℝ) := by push_cast; linarith
-      have h1 : 100 * (C_max : ℝ) * (count X N : ℝ) ≤ ε_next * ((N : ℝ) + Δ_max) := by nlinarith
-      have h2 : 100 * (C_max : ℝ) * (count Y N : ℝ) ≤ ε_next * ((N : ℝ) + Δ_max) := by nlinarith
-      nlinarith
+      have h100Y : 100 * (C_max : ℝ) ≤ ε_next * (count Y N : ℝ) := by
+        nlinarith only [hM_bound, hY_big, hC_le, hε_next]
+      have h100X : 100 * (C_max : ℝ) ≤ ε_next * (count X N : ℝ) := by
+        nlinarith only [hM_bound, hX_big, hC_le, hε_next]
+      have h1 : 100 * (C_max : ℝ) * (count X N : ℝ) ≤ ε_next * ((N : ℝ) + Δ_max) := by
+        nlinarith only [h100Y, hXY_hi, hε_next, Nat.cast_nonneg (α := ℝ) (count X N)]
+      have h2 : 100 * (C_max : ℝ) * (count Y N : ℝ) ≤ ε_next * ((N : ℝ) + Δ_max) := by
+        nlinarith only [h100X, hXY_hi, hε_next, Nat.cast_nonneg (α := ℝ) (count Y N)]
+      nlinarith only [h1, h2, hΔN, hε_next]
     have hconst_sm : ((n₀ + Δ_max + C_max + 10 : ℕ) : ℝ) ≤ (ε_next / 100) * (N : ℝ) := by
       have := (div_le_iff₀ hε_next).mp hN_eps
       linarith
@@ -1972,7 +2124,7 @@ theorem iterated_polynomial_doubling {A B : Set ℕ} (h : IsAlmostPerfect A B)
       have ha2 := (abs_lt.mp ha).2
       have hCr : (C_max : ℝ) ≤ ((n₀ + Δ_max + C_max + 10 : ℕ) : ℝ) := by push_cast; linarith
       have h1r : (1 : ℝ) ≤ ((n₀ + Δ_max + C_max + 10 : ℕ) : ℝ) := by push_cast; linarith
-      constructor <;> nlinarith
+      constructor <;> nlinarith only [ha1, ha2, hε_half, hN'_r_lo, hN'_r_hi, hconst_sm, hCr, h1r, hε_next, hN_pos]
     have hY'_est : |(maxBelow Y N' : ℝ) - (2 / 3 : ℝ) * (N' : ℝ)| < ε_next * (N' : ℝ) := by
       rw [abs_lt]
       have hb1 := (abs_lt.mp hb).1
@@ -1991,7 +2143,8 @@ theorem iterated_polynomial_doubling {A B : Set ℕ} (h : IsAlmostPerfect A B)
       have hCr : (C_max : ℝ) ≤ ((n₀ + Δ_max + C_max + 10 : ℕ) : ℝ) := by push_cast; linarith
       have hn0r : (n₀ : ℝ) ≤ ((n₀ + Δ_max + C_max + 10 : ℕ) : ℝ) := by push_cast; linarith
       have h1r : (1 : ℝ) ≤ ((n₀ + Δ_max + C_max + 10 : ℕ) : ℝ) := by push_cast; linarith
-      constructor <;> nlinarith
+      constructor <;> nlinarith only [hb1, hb2, hε_half, hN'_r_lo, hN'_r_hi, hY'_lo, hY'_hi,
+        hC_AB_small, hconst_sm, hCr, hn0r, h1r, hε_next, hN_pos]
     -- Apply induction hypothesis to (Y, X) at N'!
     obtain ⟨N_end, hN_end_ge, hpow_next, hcross_end⟩ :=
       hnext Y X hYX N' hN'_ge_next hΔ'_lo hΔ'_hi hcross'_le hY'_est hX'_est

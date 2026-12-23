@@ -444,9 +444,9 @@ theorem rigidity_at_large_level {A B : Set ℕ} (h : IsAlmostPerfect A B)
       have hev := congrArg (Polynomial.eval 1) hEP_eq
       rw [Polynomial.eval_add, eval_one_E_poly, Polynomial.eval_mul, Polynomial.eval_pow,
           Polynomial.eval_X, one_pow, one_mul, Polynomial.eval_mul, Polynomial.eval_pow,
-          Polynomial.eval_X, one_pow, one_mul, Polynomial.eval_finset_sum] at hev
+          Polynomial.eval_X, one_pow, one_mul, eval_finset_sum'] at hev
       have hP1 : (P_poly X Y n₀).eval 1 = ∑ k ∈ Finset.range n₀, ((rep X Y k : ℤ) - 1) := by
-        simp [P_poly, Polynomial.eval_finset_sum]
+        simp [P_poly, eval_finset_sum']
       have hsum1 : ∑ k ∈ Finset.range d, (Polynomial.X ^ k : ℤ[X]).eval 1 = (d : ℤ) := by
         simp
       rw [hP1, hsum1] at hev
