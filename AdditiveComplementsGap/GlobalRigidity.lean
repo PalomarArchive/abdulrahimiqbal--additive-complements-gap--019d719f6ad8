@@ -509,25 +509,16 @@ theorem rigidity_at_large_level {A B : Set ℕ} (h : IsAlmostPerfect A B)
           rw [show B₁ = B1_poly Y (N + 1) (N / 2) by dsimp [B₁]; rw [hy_eq],
               coeff_B1_poly, Polynomial.coeff_X_pow_mul',
               if_pos hlo, coeff_B_poly] at hc
-          have hlhs : (if N + 1 ≤ b ∧ b ≤ N + 1 + N / 2 ∧ b ∈ Y then (1 : ℤ) else 0) = 1 :=
-            if_pos ⟨hlo, hhi, hbY⟩
-          rw [hlhs] at hc
-          split_ifs at hc with hm
-          · exact hm.2
-          · norm_num at hc
+          split_ifs at hc <;> first | norm_num at hc | tauto
       · rintro (h1 | ⟨hlo, hsub⟩)
         · exact Or.inl h1
         · right
+          have hsub_leN : b - (N + 1) ≤ N := by omega
           have hc := congrArg (fun p : ℤ[X] => p.coeff b) hB1_eq
           rw [show B₁ = B1_poly Y (N + 1) (N / 2) by dsimp [B₁]; rw [hy_eq],
               coeff_B1_poly, Polynomial.coeff_X_pow_mul',
               if_pos hlo, coeff_B_poly] at hc
-          have hrhs : (if b - (N + 1) ≤ N ∧ b - (N + 1) ∈ Y then (1 : ℤ) else 0) = 1 :=
-            if_pos ⟨by omega, hsub⟩
-          rw [hrhs] at hc
-          split_ifs at hc with hm
-          · exact hm
-          · norm_num at hc
+          split_ifs at hc <;> first | norm_num at hc | tauto
     have hΔ_2N1 : (count X (2 * N + 1) * count Y (2 * N + 1) : ℤ) - (2 * N + 1) = 1 := by
       rw [hN'_eq, hL1, hd0] at hΔ'
       simpa using hΔ'
@@ -843,9 +834,9 @@ theorem global_structural_rigidity_normalized {A B : Set ℕ} (h : IsAlmostPerfe
         fun d hd => Finset.mem_range.mp (Finset.mem_filter.mp hd).1,
         ?_, ?_⟩
       · have hC : C₀.card = count X N₀ := by
-          unfold C₀ count; dsimp [M]; congr 1; ext a; simp
+          unfold C₀ count; dsimp [M]; congr 1
         have hD : D₀.card = count Y N₀ := by
-          unfold D₀ count; dsimp [M]; congr 1; ext b; simp
+          unfold D₀ count; dsimp [M]; congr 1
         rw [hC, hD]; dsimp [M]
         have h1 : ((count X N₀ * count Y N₀ : ℕ) : ℤ) = ((N₀ + 1 : ℕ) : ℤ) := by
           push_cast; linarith [hΔ0]
@@ -862,10 +853,12 @@ theorem global_structural_rigidity_normalized {A B : Set ℕ} (h : IsAlmostPerfe
         -- Since c₁ + d₁ < 2M and c₂ + d₂ < 2M with equal mod M, they differ by 0 or ±M!
         have hcases : c₁ + d₁ = c₂ + d₂ ∨ c₁ + d₁ + M = c₂ + d₂ ∨ c₁ + d₁ = c₂ + d₂ + M := by
           have hq1 : (c₁ + d₁) / M = 0 ∨ (c₁ + d₁) / M = 1 := by
-            have : (c₁ + d₁) / M < 2 := (Nat.div_lt_iff_lt_mul hM_pos).mpr (by omega)
+            have hlt : (c₁ + d₁) / M < 2 := (Nat.div_lt_iff_lt_mul hM_pos).mpr (by omega)
+            generalize (c₁ + d₁) / M = q at hlt ⊢
             omega
           have hq2 : (c₂ + d₂) / M = 0 ∨ (c₂ + d₂) / M = 1 := by
-            have : (c₂ + d₂) / M < 2 := (Nat.div_lt_iff_lt_mul hM_pos).mpr (by omega)
+            have hlt : (c₂ + d₂) / M < 2 := (Nat.div_lt_iff_lt_mul hM_pos).mpr (by omega)
+            generalize (c₂ + d₂) / M = q at hlt ⊢
             omega
           have hd1 := Nat.div_add_mod (c₁ + d₁) M
           have hd2 := Nat.div_add_mod (c₂ + d₂) M

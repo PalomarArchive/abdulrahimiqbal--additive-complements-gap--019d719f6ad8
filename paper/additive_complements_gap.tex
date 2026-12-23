@@ -1,0 +1,1593 @@
+\documentclass[11pt,a4paper]{amsart}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage[margin=1in]{geometry}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+
+\numberwithin{equation}{section}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\Ebin}{E_{\mathrm{bin}}}
+\newcommand{\cC}{\mathcal{C}}
+\newcommand{\cL}{\mathcal{L}}
+\newcommand{\wrap}{\operatorname{wrap}_\pi}
+
+\allowdisplaybreaks[1]
+
+\title[Spectral Gap and Structural Rigidity for Almost Perfect Additive Complements]{%
+Spectral Gap and Exact Structural Rigidity for\\
+Almost Perfect Additive Complements}
+
+\author{Abdul Rahim Iqbal}
+\date{December 23, 2026}
+
+\subjclass[2020]{Primary 11B13; Secondary 11B34, 42A16}
+\keywords{Additive complements, almost perfect additive complements, spectral gap, structural rigidity, discrete Parseval inequality, Lean~4 formalization}
+
+\begin{document}
+
+\begin{abstract}
+Let $A, B \subseteq \Z_{\ge 0}$ be infinite \emph{almost perfect additive complements},
+meaning that $A + B$ contains all sufficiently large integers and $A(x)B(x) - x \not\to \infty$
+as $x \to \infty$, where $A(x) = \#(A \cap [0, x])$ and $B(x) = \#(B \cap [0, x])$.
+Recently, van Doorn, Liu, and Tang (\texttt{arXiv:2610.35027}) and Zhang
+(\texttt{arXiv:2610.29963}) confirmed Chen's conjecture that every infinite almost perfect
+pair satisfies $\Lambda(A, B) := \limsup_{x \to \infty} A(x)B(x)/x \in [3/2, 2]$, and
+van Doorn, Liu, and Tang conjectured (Conjecture~1.3) that the open interval $(3/2, 8/5)$
+is excluded from this spectrum, as is known for perfect additive complements by work of
+B\'ar\'any, Fang, and S\'andor (2024).
+
+We resolve this conjecture completely and establish exact global structural rigidity below
+the $8/5$ threshold. Specifically, whenever $\Lambda(A, B) < 8/5$, writing $a_0 = \min A$,
+$b_0 = \min B$, $A' = A - a_0$, and $B' = B - b_0$, we prove that:
+\begin{enumerate}
+  \item $L(A', B') := \liminf_{n \to \infty} (A'(n)B'(n) - n) = 1$, and
+        $r_{A, B}(n) \le 1$ for \emph{every} $n \ge 0$;
+  \item there exist an integer $M \ge 1$ and finite subsets
+        $C_0, D_0 \subseteq \{0, \dots, M - 1\}$ with $0 \in C_0 \cap D_0$ forming a
+        direct-sum modular factorization $C_0 \oplus D_0 \equiv \Z/M\Z$ such that,
+        up to swapping $A$ and $B$,
+        \[
+          A = a_0 + C_0 + 2M \cdot \Ebin, \qquad
+          B = b_0 + D_0 + M \cdot \Ebin, \qquad
+          \Ebin = \Bigl\{\sum_{i \ge 0} \varepsilon_i 4^i : \varepsilon_i \in \{0, 1\}\Bigr\};
+        \]
+  \item consequently $\Lambda(A, B) = 3/2$, establishing the sharp spectral gap
+        $\Lambda(A, B) \in \{3/2\} \cup [8/5, 2]$.
+\end{enumerate}
+Conversely, every affine-shifted modular binary lift satisfies all three properties,
+yielding an exact if-and-only-if classification below $8/5$. Our proof overcomes the
+subsequence-loss barrier noted in Section~5.1 of van Doorn--Liu--Tang by combining
+shift normalization, a self-contained binary limit analysis via Zhang's gap propagation
+and one-step measure splitting, an arbitrary-level quantitative difference lemma,
+iterated exact polynomial doubling in $\Z[z]$, and a pure-polynomial rigidity theorem
+proved via UFD divisibility and a shifted discrete Parseval--AM-GM inequality.
+The entire proof---from basic definitions through the main classification and spectral gap
+theorems---has been formally verified in Lean~4 (\texttt{v4.36.0} / Mathlib) with zero
+\texttt{sorry}, zero \texttt{native\_decide}, and standard foundational axioms only.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}
+\label{sec:intro}
+
+For a subset $A \subseteq \Z_{\ge 0}$, define its counting function
+$A(x) := \#(A \cap [0, x])$ for real $x \ge 0$. Two infinite subsets
+$A, B \subseteq \Z_{\ge 0}$ are called \emph{additive complements} if their sumset
+$A + B = \{a + b : a \in A,\, b \in B\}$ contains $[n_0, \infty) \cap \Z$ for some
+$n_0 \in \Z_{\ge 0}$. Write
+\[
+  r_{A, B}(n) := \#\{(a, b) \in A \times B : a + b = n\}
+\]
+for the representation function and
+\[
+  \Lambda(A, B) := \limsup_{x \to \infty} \frac{A(x) B(x)}{x}.
+\]
+The study of the excess $A(x)B(x) - x$ and the upper limit $\Lambda(A, B)$ originates
+with Hanani's question (recorded by Erd\H{o}s~\cite[Problem~12]{Erdos57}), answered
+negatively by Danzer~\cite{Danzer64} (see also Narkiewicz~\cite{Narkiewicz59} and
+Erd\H{o}s--Graham~\cite{EG1980}), who constructed infinite additive complements with
+$A(x)B(x)/x \to 1$. Danzer's subsequent conjecture that $A(x)B(x)/x \to 1$ implies
+$A(x)B(x) - x \to \infty$ was proved by S\'ark\"ozy and Szemer\'edi~\cite{SS1994}, and
+Ruzsa~\cite{Ruzsa17} showed that the rate of divergence can be arbitrarily slow.
+
+Additive complements $(A, B)$ are called \emph{perfect} if $r_{A, B}(n) = 1$ for every
+$n \ge 0$, and \emph{almost perfect} if $A(x)B(x) - x \not\to \infty$ as $x \to \infty$
+(equivalently, $\liminf_{n \to \infty} (A(n)B(n) - n) < \infty$). Following progressive
+lower bounds on $\Lambda(A, B)$ for almost perfect pairs---$5/4$ by Fang and
+Chen~\cite{FC2010}, $3 - \sqrt{3}$ by Chen and Fang~\cite{CF2014} (see
+also~\cite{CF2011,CF2013,CF2020,Ma2022,FS2025}), and $4/3$ by Yang and
+Zhao~\cite{YZ2026}---Chen conjectured that $\Lambda(A, B) \ge 3/2$ is sharp, as achieved
+by the canonical binary pair $(2\Ebin, \Ebin)$ of Chen and Fang~\cite{CF2011}. In
+October~2026, Chen's conjecture was confirmed independently via two completely different
+methods: van Doorn, Liu, and Tang~\cite{VLT2026} (building on an initial AI-assisted
+proof~\cite{VLTLean}) established $\Lambda(A, B) \in [3/2, 2]$ using weak limits of
+normalized counting measures and the convolution factorization theorem of Gabardo and
+Lai~\cite{GL2014}, while Zhang~\cite{Zhang2026} gave a purely discrete proof using
+finite convolution sums and gap propagation.
+
+For \emph{perfect} additive complements, B\'ar\'any, Fang, and S\'andor~\cite{BFS2024}
+analyzed the fine Lagrange-like spectrum of $\Lambda(A, B)$ and proved in particular
+that no perfect pair has $\Lambda(A, B) \in (3/2, 8/5)$ (an elementary proof of this
+perfect gap also appears in~\cite[\S4]{VLT2026}). Motivated by this phenomenon, van
+Doorn, Liu, and Tang formulated the following conjecture.
+
+\begin{quote}
+\textbf{Conjecture~1.3 of~\cite{VLT2026}.}
+\emph{If $A, B \subseteq \Z_{\ge 0}$ are infinite almost perfect additive complements, then}
+\[
+  \limsup_{x \to \infty} \frac{A(x)B(x)}{x} \in \Bigl\{\frac{3}{2}\Bigr\} \cup \Bigl[\frac{8}{5}, 2\Bigr].
+\]
+\end{quote}
+
+Moreover, in~\cite[\S5.1]{VLT2026}, van Doorn, Liu, and Tang highlighted a fundamental
+structural obstruction to proving Conjecture~1.3 by weak limits alone: passing to a
+single subsequence $\{N_j\}$ of bounded-excess levels discards global scale information.
+Specifically, for the mixed-radix perfect pair with radix sequence $d_k = 3$ when
+$k = n^2$ and $d_k = 2$ otherwise, choosing $N_j = \prod_{k \le j(j+1)-1} d_k - 1$
+forces every Gabardo--Lai splitting parameter of the limiting measure pair to equal
+$M_k = 2$, yielding only the lower bound $3/2$ even though the true upper limit is
+$18/11 > 8/5$.
+
+\subsection{Main results}
+
+In this paper we resolve Conjecture~1.3 of~\cite{VLT2026} affirmatively and establish a
+substantially stronger \emph{global structural rigidity theorem}: every infinite almost
+perfect additive complement pair below the $8/5$ threshold is rigidly an affine-shifted
+modular lift of the canonical binary pair $(2\Ebin, \Ebin)$, and in particular has
+$r_{A, B}(n) \le 1$ for \emph{every} $n \ge 0$.
+
+\begin{definition}[Direct-sum modular factorization and modular binary lifts]
+\label{def:mod-lift}
+Let $M \ge 1$ be an integer. Finite subsets $C_0, D_0 \subseteq \{0, 1, \dots, M - 1\}$
+form a \emph{direct-sum modular factorization} $C_0 \oplus D_0 \equiv \Z/M\Z$ if
+$0 \in C_0 \cap D_0$, $|C_0|\,|D_0| = M$, and whenever $c_1, c_2 \in C_0$,
+$d_1, d_2 \in D_0$ satisfy $c_1 + d_1 \equiv c_2 + d_2 \pmod{M}$, we have
+$c_1 = c_2$ and $d_1 = d_2$. Writing
+\[
+  \Ebin := \Bigl\{\sum_{i \ge 0} \varepsilon_i 4^i : \varepsilon_i \in \{0, 1\}\Bigr\}
+  = \bigl\{n \in \Z_{\ge 0} : \lfloor n / 4^k \rfloor \bmod 4 \in \{0, 1\}\ \forall k \ge 0\bigr\},
+\]
+the associated \emph{affine-shifted modular binary lift} with shifts $a_0, b_0 \in \Z_{\ge 0}$
+is the pair
+\[
+  A = a_0 + C_0 + 2M \cdot \Ebin, \qquad B = b_0 + D_0 + M \cdot \Ebin.
+\]
+\end{definition}
+
+In a modular factorization $C_0 \oplus D_0 \equiv \Z/M\Z$, the sums $c + d$ need not lie
+below $M$; wrap-around modulo $M$ creates finite initial gaps in $A + B$ while preserving
+global representation uniqueness $r_{A,B}(n) \le 1$. For instance, $M = 4$ with
+$C_0 = \{0, 2\}$, $D_0 = \{0, 3\}$ (or $M = 12$ with $C_0 = \{0, 2, 4, 6, 8, 10\}$,
+$D_0 = \{0, 5\}$; or $M = 16$ with $C_0 = \{0, 6, 8, 14\}$, $D_0 = \{0, 3, 4, 7\}$)
+yields genuinely non-perfect, almost perfect additive complements with $\Lambda = 3/2$.
+
+\begin{theorem}[Main Theorem: Exact Structural Rigidity Below $8/5$]
+\label{thm:main}
+Let $A, B \subseteq \Z_{\ge 0}$ be infinite almost perfect additive complements satisfying
+\[
+  \Lambda(A, B) := \limsup_{x \to \infty} \frac{A(x)B(x)}{x} < \frac{8}{5}.
+\]
+Let $a_0 := \min A$, $b_0 := \min B$, and define the shifted pair
+$A' := A - a_0 = \{a - a_0 : a \in A\}$ and $B' := B - b_0 = \{b - b_0 : b \in B\}$.
+Then:
+\begin{enumerate}
+  \item $L(A', B') := \liminf_{n \to \infty} \bigl(A'(n)B'(n) - n\bigr) = 1$, and
+        $r_{A, B}(n) \le 1$ for every $n \in \Z_{\ge 0}$.
+  \item There exist an integer $M \ge 1$ and finite subsets
+        $C_0, D_0 \subseteq \{0, 1, \dots, M - 1\}$ forming a direct-sum modular
+        factorization $C_0 \oplus D_0 \equiv \Z/M\Z$ such that, up to swapping $A$ and $B$,
+        \[
+          A = a_0 + C_0 + 2M \cdot \Ebin, \qquad
+          B = b_0 + D_0 + M \cdot \Ebin.
+        \]
+  \item Consequently, $\Lambda(A, B) = \frac{3}{2}$.
+\end{enumerate}
+\end{theorem}
+
+Combining Theorem~\ref{thm:main} with the elementary upper bound $\Lambda(A, B) \le 2$
+and the converse verification for modular binary lifts gives two immediate corollaries.
+
+\begin{corollary}[Exact Spectral Gap; Resolution of Conjecture~1.3 of~\cite{VLT2026}]
+\label{cor:gap}
+For every pair of infinite almost perfect additive complements $A, B \subseteq \Z_{\ge 0}$,
+\[
+  \limsup_{x \to \infty} \frac{A(x)B(x)}{x} \in \Bigl\{\frac{3}{2}\Bigr\} \cup \Bigl[\frac{8}{5}, 2\Bigr].
+\]
+\end{corollary}
+
+\begin{corollary}[Complete Characterization Below $8/5$]
+\label{cor:iff}
+Subsets $A, B \subseteq \Z_{\ge 0}$ form infinite almost perfect additive complements
+with $\Lambda(A, B) < 8/5$ if and only if, up to swapping $A$ and $B$, $(A, B)$ is an
+affine-shifted modular binary lift $A = a_0 + C_0 + 2M \cdot \Ebin$,
+$B = b_0 + D_0 + M \cdot \Ebin$ for some $a_0, b_0 \in \Z_{\ge 0}$, $M \ge 1$, and
+direct-sum modular factorization $C_0 \oplus D_0 \equiv \Z/M\Z$.
+\end{corollary}
+
+\begin{remark}[Sharpness of $8/5$ and necessity of shift normalization]
+\label{rem:sharpness}
+The threshold $8/5$ is optimal: the perfect radix-$3$ pair associated with the
+constant radix sequence $(3, 3, 3, \dots)$ (elements whose base-$9$ digits lie in
+$\{0, 1, 2\}$ and $\{0, 3, 6\}$, respectively) achieves $\Lambda = 8/5$
+(see~\cite{BFS2024,VLT2026}) and is not a modular binary lift. Moreover, in
+Theorem~\ref{thm:main}(1), the identity $L(A', B') = 1$ holds specifically for the
+\emph{shifted} pair $(A', B')$: if $A = a_0 + 2\Ebin$ and $B = b_0 + \Ebin$ with
+$a_0, b_0 > 0$, then at $N = 4^k - 1 + \min(a_0, b_0)$ we have
+$A(N)B(N) - N \le 1 - \min(a_0, b_0)$, so the unshifted liminf $L(A, B)$ can be
+arbitrarily negative.
+\end{remark}
+
+\subsection{Architecture of the proof}
+
+To overcome the subsequence-loss obstruction of~\cite[\S5.1]{VLT2026}, our proof couples
+asymptotic localization at minimal-excess scales with \emph{exact algebraic doubling}
+of truncated generating polynomials:
+
+\begin{itemize}
+  \item \textbf{Step~0 (Shift normalization, Section~\ref{sec:prelim}):}
+        Passing to $A' = A - a_0$, $B' = B - b_0$ ensures $0 \in A' \cap B'$ while
+        preserving almost-perfectness (via $N_j - \max(a_0, b_0)$) and
+        $\Lambda(A', B') = \Lambda(A, B)$.
+  \item \textbf{Step~1 (Binary endpoint asymptotics, Section~\ref{sec:step1}):}
+        Combining Zhang's gap propagation and counting relations~\cite{Zhang2026} with
+        an elementary crossing-sum bound on $a_N + b_N$ localizes
+        $b_N/N \in (1/4 + \delta_0, 3/8 - \delta_0)$ and $a_N + b_N = N + o(N)$
+        (up to swap), eliminating the trivial $(\delta_0, \cL_{[0,1]})$ case directly.
+        Helly diagonal extraction, self-contained Fej\'er uniqueness, and a pure-measure
+        one-step splitting lemma (using an explicit degree-$3$ cosine barrier and zero
+        Radon--Nikodym derivatives) then force $r_{k+1} = 1 - 2r_k \in (1/4, 3/8)$ for
+        all $k \ge 0$, whence $r_\nu = 1/3$ and $\{a_N/N, b_N/N\} \to \{2/3, 1/3\}$ along
+        \emph{every} sufficiently large minimal-excess level $N$.
+  \item \textbf{Step~2 (Arbitrary-level difference bound and post-$N$ gap, Section~\ref{sec:step2}):}
+        A quantitative difference lemma valid at arbitrary level $N \ge n_0$ (with
+        explicit dependence on $\Delta = A(N)B(N) - N$ and $C' = \cC(N)$) combines with
+        $a_N + b_N \ge N$ to force $A \cap (N, y + \lfloor N/2 \rfloor] = \emptyset$,
+        $N + 1 \le y \le N + 1 + C'$, and $|B(y + t) - B(N) - B(t)| \le \|P\|_1 + C'$
+        uniformly for $0 \le t \le \lfloor N/2 \rfloor$.
+  \item \textbf{Step~3 (Exact polynomial doubling, $L \ge 1$, and $K$-fold iteration, Section~\ref{sec:step3}):}
+        Defining $F_N(z) := Q(z) - (1-z)A_N(z)B_N(z)$ and
+        $F_N^{(1)}(z) := Q(z) - (1-z)A_N(z)(B_N(z) + B_N^{(1)}(z))$ directly in $\Z[z]$
+        forces $Q B_N^{(1)} = B_N F_N$, $F_N B_N^{(1)} = B_N F_N^{(1)}$, and
+        $F_N^2 = Q F_N^{(1)}$ (covering $d = 0$ and $d \ge 1$ uniformly). At
+        $N' = 2y - 1$ ($d = y - (N + 1)$), excess transforms as $\Delta' = 2\Delta - 1 - 2d$
+        and crossing count as $C'' = C' + (\Delta - 1) - 2d$. This immediately forces
+        $L \ge 2d + 1 \ge 1$ (ruling out $L \le 0$ before any analytic estimate), and
+        $K$-fold alternating iteration gives $F_N^{2^K} = Q^{2^K - 1} F_K$ with
+        $|F_K(e^{i\theta})| \le (2C + 2L + 1) 2^K$.
+  \item \textbf{Step~4 (Pure polynomial rigidity via UFD divisibility and discrete Parseval--AM-GM, Section~\ref{sec:step4}):}
+        Since $Q(0) = 1$, $Q$ is primitive in $\Z[z]$; UFD divisibility in $\Q[z]$ and
+        Gauss's lemma yield $Q \mid F_N$ in $\Z[z]$ for $2^K > \deg Q$, giving
+        $F_N = z^y Q \widetilde{H}$ with $\widetilde{H}(0) = 1$. A shifted $M$-th roots
+        of unity discrete Parseval identity, a uniform circular distance lower bound,
+        finite pigeonhole shift selection, weighted AM-GM, and a telescoping mean-value
+        sum prove $\sum_n ([z^n]\widetilde{H})^2 < 2$, hence $\widetilde{H} = 1$ and
+        $F_N = z^y Q$. Evaluating at $z = 1$ forces $d = L - 1$, which with
+        $2d \le L - 1$ yields $d = 0$, $L = 1$, $r(n) \le 1$ for all $n \ge 0$, and
+        $B_N^{(1)} = z^{N+1} B_N$.
+  \item \textbf{Step~5 (Global alternating rigidity and converse squeeze, Section~\ref{sec:step5}):}
+        Strict alternation between Type~B-double and Type~A-double from any minimal-excess
+        level $N_0 \ge \max(N_*, n_0)$ builds $A' = C_0 + 2M\Ebin$ and $B' = D_0 + M\Ebin$
+        globally, forces $C_0 \oplus D_0 \equiv \Z/M\Z$, and yields $\Lambda(A, B) = 3/2$.
+\end{itemize}
+
+\subsection{Formal verification in Lean~4}
+
+Every definition, lemma, and theorem in this paper has been formally verified in Lean~4
+(\texttt{v4.36.0} / Mathlib~\texttt{v4.36.0}) in the public repository
+\href{https://github.com/abdulrahimiqbal/additive-complements-gap}{\texttt{github.com/abdulrahimiqbal/additive-complements-gap}}.
+Section~\ref{sec:formal} summarizes the six-module formalization and the automated
+axiom audit (\texttt{CheckAxioms.lean}) confirming that all 30 headline theorems depend
+exclusively on the standard Lean~4 axioms \texttt{[propext, Classical.choice, Quot.sound]}
+with zero \texttt{sorry} and zero \texttt{native\_decide}.
+
+% ============================================================================
+\section{Preliminaries, Shift Normalization, and Modular Binary Lifts}
+\label{sec:prelim}
+% ============================================================================
+
+For $A, B \subseteq \Z_{\ge 0}$ and $N \in \Z_{\ge 0}$, let
+\[
+  \cC(N) = \cC_{A, B}(N) := \#\{(a, b) \in A \times B : 0 \le a, b \le N < a + b\}
+\]
+denote the crossing count at level $N$. Partitioning $(A \cap [0, N]) \times (B \cap [0, N])$
+according to whether $a + b \le N$ or $a + b > N$ yields the fundamental rectangle identity
+\begin{equation}
+  \label{eq:rect}
+  A(N)B(N) = \sum_{n=0}^{N} r_{A, B}(n) + \cC(N),
+\end{equation}
+and similarly $A(u)B(v) \le \sum_{n=0}^{u+v} r_{A, B}(n)$ for all $u, v \in \Z_{\ge 0}$.
+
+\begin{lemma}[Basic properties of almost perfect complements]
+\label{lem:basic}
+Let $A, B \subseteq \Z_{\ge 0}$ be infinite almost perfect additive complements. Then:
+\begin{enumerate}
+  \item \emph{(Eventual unique representation)} There exists $n_0 \ge 1$ such that
+        $r_{A, B}(n) = 1$ for all $n \ge n_0$.
+  \item \emph{(Crossing identity and excess liminf)} For every $N \ge n_0$,
+        \begin{equation}
+          \label{eq:crossing-excess}
+          \cC(N) = \bigl(A(N)B(N) - N\bigr) - 1 - \sum_{k=0}^{n_0 - 1} \bigl(r_{A, B}(k) - 1\bigr).
+        \end{equation}
+        In particular, $L(A, B) := \liminf_{n \to \infty} (A(n)B(n) - n) \in \Z$ is finite,
+        is attained at infinitely many $N$, and at every $N \ge n_0$ with
+        $A(N)B(N) - N = L(A, B)$, the crossing count takes the constant value
+        $C := L(A, B) - 1 - \sum_{k=0}^{n_0 - 1}(r_{A, B}(k) - 1) \ge 0$.
+  \item \emph{(Linear bound and upper limit)} There exists $C_0 \ge 0$ such that
+        $A(u)B(v) \le u + v + C_0$ for all $u, v \in \Z_{\ge 0}$, whence
+        $\Lambda(A, B) \le 2$.
+  \item \emph{(Boundary avoidance)} If $\cC(N) \le C'$ and $\min(A(N), B(N)) > C' + 1$,
+        then $N \notin A \cup B$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Let $N_0 \ge 0$ satisfy $r(n) \ge 1$ for $n \ge N_0$, and let $M \in \Z$ satisfy
+$A(n)B(n) - n \le M$ for infinitely many $n$. From~\eqref{eq:rect} and $\cC(n) \ge 0$,
+for every $N \ge N_0$,
+\[
+  \sum_{k = N_0}^{N} (r(k) - 1) \le (A(N)B(N) - N) + N_0.
+\]
+Choosing $n \ge N$ with $A(n)B(n) - n \le M$ bounds the nondecreasing nonnegative sum
+$\sum_{k=N_0}^{N}(r(k) - 1)$ by $M + N_0$, so $r(n) = 1$ for all $n \ge n_0 \ge 1$.
+Equation~\eqref{eq:crossing-excess} follows from~\eqref{eq:rect}; nonnegativity of
+$\cC(N)$ bounds $A(N)B(N) - N$ below on $[n_0, \infty)$, so its $\liminf$ is a finite
+integer $L(A, B)$ attained infinitely often. Part~(3) follows from
+$A(u)B(v) \le \sum_{n=0}^{u+v} r(n) \le u + v + 1 + \sum_{k < n_0} r(k)$, giving
+$A(\lfloor x \rfloor) B(\lfloor x \rfloor) / x \le 2 + C_0/x$ and $\Lambda(A, B) \le 2$.
+For~(4), if $N \in A$, then $(N, b)$ is a crossing pair for every $b \in B \cap [1, N]$,
+forcing $\cC(N) \ge B(N) - 1 > C'$, contradiction; symmetrically $N \notin B$.
+\end{proof}
+
+\begin{lemma}[Step~0: Shift Normalization]
+\label{lem:shift}
+Let $A, B \subseteq \Z_{\ge 0}$ be infinite almost perfect additive complements, and put
+$a_0 := \min A$, $b_0 := \min B$, $A' := A - a_0$, $B' := B - b_0$. Then:
+\begin{enumerate}
+  \item $0 \in A' \cap B'$, and $(A', B')$ are infinite almost perfect additive complements.
+  \item $r_{A', B'}(n) = r_{A, B}(n + a_0 + b_0)$ for all $n \ge 0$, and
+        $r_{A, B}(n) = 0$ for all $0 \le n < a_0 + b_0$.
+  \item $\Lambda(A', B') = \Lambda(A, B)$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Clearly $0 \in A' \cap B'$, $A'$ and $B'$ are infinite, and~(2) is immediate from
+$a \ge a_0$ ($a \in A$) and $b \ge b_0$ ($b \in B$), yielding $A' + B' \supseteq [N_0, \infty)$.
+For almost-perfectness, set $m := \max(a_0, b_0)$ and choose $N_j \to \infty$ with
+$N_j \ge m$ and $A(N_j)B(N_j) - N_j \le M$. At $N'_j := N_j - m$ we have
+$N'_j + a_0 \le N_j$ and $N'_j + b_0 \le N_j$, so
+\[
+  A'(N'_j) B'(N'_j) - N'_j
+  = A(N'_j + a_0) B(N'_j + b_0) - (N_j - m)
+  \le A(N_j) B(N_j) - N_j + m
+  \le M + m.
+\]
+For~(3), monotonicity gives $A(n) \le A(n + a_0) = A'(n)$ and $B(n) \le B'(n)$ for all
+$n \ge 0$, so $\Lambda(A, B) \le \Lambda(A', B')$. Conversely, for any
+$\kappa > \Lambda(A, B)$, eventually $A(n)B(n) \le \kappa n$, so for all large real $x$,
+\[
+  \frac{A'(\lfloor x \rfloor) B'(\lfloor x \rfloor)}{x}
+  \le \frac{A(\lfloor x \rfloor + m) B(\lfloor x \rfloor + m)}{x}
+  \le \kappa \frac{\lfloor x \rfloor + m}{x} \longrightarrow \kappa,
+\]
+giving $\Lambda(A', B') \le \Lambda(A, B)$.
+\end{proof}
+
+We now verify the converse direction of Corollary~\ref{cor:iff} via an elementary
+four-line squeeze.
+
+\begin{proposition}[Properties of Modular Binary Lifts]
+\label{prop:converse}
+Let $M \ge 1$, $a_0, b_0 \in \Z_{\ge 0}$, and let $C_0 \oplus D_0 \equiv \Z/M\Z$ be a
+direct-sum modular factorization. Set $A := a_0 + C_0 + 2M\Ebin$,
+$B := b_0 + D_0 + M\Ebin$, and $A' := C_0 + 2M\Ebin$, $B' := D_0 + M\Ebin$. Then:
+\begin{enumerate}
+  \item $(A, B)$ are infinite almost perfect additive complements with
+        $r_{A, B}(n) \le 1$ for every $n \ge 0$;
+  \item $L(A', B') = 1$;
+  \item $\Lambda(A, B) = \frac{3}{2}$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+Every $n \in \Z_{\ge 0}$ has a unique representation $n = 2e + f$ with $e, f \in \Ebin$
+by splitting each base-$4$ digit into its two binary bits. Let $E := 2\Ebin$ and
+$F := \Ebin$. If $c_1 + d_1 + M(2e_1 + f_1) = c_2 + d_2 + M(2e_2 + f_2)$ with
+$c_i \in C_0$, $d_i \in D_0$, $e_i, f_i \in \Ebin$, reducing modulo $M$ forces
+$c_1 = c_2$ and $d_1 = d_2$, hence $2e_1 + f_1 = 2e_2 + f_2$ and $(e_1, f_1) = (e_2, f_2)$.
+Thus $r_{A', B'}(n) \le 1$ for all $n \ge 0$, and $r_{A, B}(n) \le 1$ follows by
+Lemma~\ref{lem:shift}(2). Since $|C_0|\,|D_0| = M$ and $(c, d) \mapsto (c + d) \bmod M$
+is injective, $C_0 + D_0$ hits every residue class modulo $M$ with sums strictly below
+$2M$, whence $r_{A', B'}(n) = 1$ for all $n \ge 2M$.
+
+For every $n \ge M$, writing $q := \lfloor n / M \rfloor \ge 1$, every element of $A'$
+with quotient $\le q - 1$ is $\le M q - 1 < n$, while every element of $A' \cap [0, n]$
+has quotient $\le q$. This gives the uniform squeeze
+\begin{equation}
+  \label{eq:four-line-squeeze}
+  |C_0| E(q - 1) \le A'(n) \le |C_0| E(q), \qquad
+  |D_0| F(q - 1) \le B'(n) \le |D_0| F(q).
+\end{equation}
+At $N_k := M \cdot 4^k - 1$ ($k \ge 1$), we have $q = 4^k - 1$ and
+$E(4^k - 2) = E(4^k - 1) = F(4^k - 2) = F(4^k - 1) = 2^k$, so
+$A'(N_k)B'(N_k) = |C_0|\,|D_0| \cdot 4^k = M \cdot 4^k = N_k + 1$.
+For any sufficiently large $n \ge M$ (so that $E(q - 1) \ge |D_0|$ and
+$F(q - 1) \ge |C_0|$), notice $q \ge 1$ cannot lie in both $E$ and $F$. If
+$q \notin E \cup F$, then $E(q - 1) = E(q)$ and $F(q - 1) = F(q)$, so
+$A'(n)B'(n) \ge M E(q) F(q) \ge M(q + 1) \ge n + 1$. If $q \in E$, then $M q \in A'$
+gives $A'(n) \ge |C_0| E(q - 1) + 1$ and $B'(n) \ge |D_0| F(q - 1)$, whence
+\[
+  A'(n) B'(n) \ge M E(q - 1) F(q - 1) + |D_0| F(q - 1)
+  \ge M q + |D_0|\,|C_0| = M(q + 1) \ge n + 1,
+\]
+and symmetrically when $q \in F$. Therefore $L(A', B') = 1$ and $(A', B')$ (hence
+$(A, B)$) is almost perfect.
+
+Finally, for $(E, F)$, $\Lambda(E, F) = 3/2$ (see~\cite[\S6]{Zhang2026}: using the
+digit bound $v^2 \le 3 a_v$ for the $v$-th element $a_v \in \Ebin$ gives
+$E(n)F(n)/n \le 3/2 + 2^{-k}$ on $[4^k, 4^{k+1})$, attained along
+$z_k := 2(4^k - 1)/3$ where $E(z_k) = 2^k$ and $F(z_k) \ge 2^k$).
+Multiplying~\eqref{eq:four-line-squeeze} with $|C_0|\,|D_0| = M$ yields, for all $x \ge M$,
+\[
+  \frac{A'(\lfloor x \rfloor)B'(\lfloor x \rfloor)}{x}
+  \le \frac{M \cdot E(\lfloor x/M \rfloor) F(\lfloor x/M \rfloor)}{x}
+  \le \frac{E(\lfloor x/M \rfloor) F(\lfloor x/M \rfloor)}{\lfloor x/M \rfloor},
+\]
+so $\Lambda(A', B') \le \Lambda(E, F) = 3/2$, whereas along $n_k := M(z_k + 1)$ the
+lower bound in~\eqref{eq:four-line-squeeze} gives
+\[
+  \frac{A'(n_k) B'(n_k)}{n_k}
+  \ge \frac{M \cdot E(z_k) F(z_k)}{M(z_k + 1)}
+  \ge \frac{4^k}{2(4^k - 1)/3 + 1} \longrightarrow \frac{3}{2}.
+\]
+By Lemma~\ref{lem:shift}(3), $\Lambda(A, B) = \Lambda(A', B') = 3/2$.
+\end{proof}
+
+% ============================================================================
+\section{Step~1: Coarse Localization and Binary Endpoint Asymptotics}
+\label{sec:step1}
+% ============================================================================
+
+Throughout Sections~\ref{sec:step1}--\ref{sec:step4}, let $(A, B)$ be a normalized pair
+of infinite almost perfect additive complements with $0 \in A \cap B$,
+$r_{A, B}(n) = 1$ for all $n \ge n_0 \ge 1$, and $\Lambda(A, B) < 8/5$. Fix $\kappa$
+with $\Lambda(A, B) < \kappa < 8/5$ and $N_\kappa$ such that $A(n)B(n) \le \kappa n$ for
+all $n \ge N_\kappa$. Since $A(n)B(n) \ge n + L(A, B)$ eventually, $1 \le \Lambda(A, B) < \kappa$.
+
+For $S \subseteq \Z_{\ge 0}$ and $N \ge 0$, write
+\[
+  \max_N S := \max(S \cap [0, N]), \qquad
+  \min_N^+ S := \min(S \cap (N, \infty)),
+\]
+and abbreviate $a_N := \max_N A$, $b_N := \max_N B$.
+
+\subsection{Zhang's gap propagation and coarse endpoint localization}
+
+We use the two discrete convolution lemmas of Zhang~\cite[Lemmas~4.1 and~4.2]{Zhang2026}.
+
+\begin{lemma}[Zhang's gap propagation and quantitative relations~\cite{Zhang2026}]
+\label{lem:zhang}
+Suppose $r_{A, B}(n) = 1$ for all $n \ge n_0 \ge 1$, and let $x < y$ be consecutive
+elements of $A$ with $x \ge 2 n_0$ and $y \ge 3x + n_0$. Set
+$C_{\mathrm{zh}} := \sum_{n=0}^{n_0 - 1} |r_{A, B}(n) - 1| + n_0$. Then:
+\begin{enumerate}
+  \item $B \cap [y - x + n_0,\, y + x + n_0 - 1] = \emptyset$;
+  \item for every integer $0 \le t \le x$,
+        \[
+          \bigl|A(y + t) - A(x) - A(t)\bigr| \le C_{\mathrm{zh}}, \qquad
+          \bigl|A(x) B(y + t) - y\bigr| \le C_{\mathrm{zh}}.
+        \]
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+See~\cite[Lemmas~4.1 and~4.2]{Zhang2026}, proved by finite discrete convolution using
+eventual difference uniqueness: if $(a_1, b_1) \ne (a_2, b_2)$ in $A \times B$ satisfy
+$b_1 - a_1 = b_2 - a_2$, then $a_1 + b_2 = a_2 + b_1 < n_0$. (Full self-contained
+proofs are formally verified in \texttt{AdditiveComplementsGap/ZhangGap.lean}.)
+\end{proof}
+
+\begin{lemma}[Elementary endpoint sum bound]
+\label{lem:sum-endpoints}
+For $0 \in A \cap B$ with $r_{A, B}(n) = 1$ ($n \ge n_0$) and any $N \ge n_0$ with
+$\cC(N) \le C'$,
+\begin{equation}
+  \label{eq:sum-ab}
+  N \le a_N + b_N \le N + C'\bigl(A(N) + B(N)\bigr) + n_0.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Since $r(N) = 1$, $N = a + b$ with $a \le a_N$, $b \le b_N$, giving $N \le a_N + b_N$.
+Conversely, set $A_{\mathrm{top}} := \{a \in A \cap [0, N] : a > N - b_N\}$ and
+$B_{\mathrm{top}} := \{b \in B \cap [0, N] : b > N - a_N\}$. Every $a \in A_{\mathrm{top}}$
+forms a crossing pair $(a, b_N)$ at level $N$, so $|A_{\mathrm{top}}| \le C'$, and
+symmetrically $|B_{\mathrm{top}}| \le C'$. Every $n \in (\max(n_0, 2N - a_N - b_N), N]$
+has a representation $n = a + b$ ($a, b \le N$) with either $a \in A_{\mathrm{top}}$ or
+$b \in B_{\mathrm{top}}$, giving
+$N - \max(n_0, 2N - a_N - b_N) \le |A_{\mathrm{top}}| B(N) + A(N) |B_{\mathrm{top}}| \le C'(A(N) + B(N))$.
+\end{proof}
+
+\begin{proposition}[Coarse endpoint localization]
+\label{prop:coarse}
+Fix $\Delta_{\max}, C_{\max} \ge 0$ and $\kappa \in (1, 8/5)$. There exist
+$\delta_0 > 0$, $\eta > 0$, and $N_*$ such that for every $N \ge N_*$ satisfying
+$|A(N)B(N) - N| \le \Delta_{\max}$ and $\cC(N) \le C_{\max}$, exactly one of
+$b_N \le N/2$ or $a_N \le N/2$ holds. Moreover, if $b_N \le N/2$, then
+\begin{equation}
+  \label{eq:coarse-bounds}
+  \Bigl(\frac{1}{4} + \delta_0\Bigr) N < b_N < \Bigl(\frac{3}{8} - \delta_0\Bigr) N
+  \qquad\text{and}\qquad
+  \min_N^+ B < (4 - \eta) b_N,
+\end{equation}
+with the symmetric statement holding if $a_N \le N/2$.
+\end{proposition}
+
+\begin{proof}
+Since $A(N), B(N) \to \infty$ while $A(N)B(N) \le N + \Delta_{\max}$, we have
+$A(N)/N \to 0$ and $B(N)/N \to 0$. We cannot have both $a_N > N/2$ and $b_N > N/2$ for
+large $N$: otherwise $u := A(N) - A(\lfloor N/2 \rfloor) \ge 1$ and
+$v := B(N) - B(\lfloor N/2 \rfloor) \ge 1$ satisfy $uv \le \cC(N) \le C_{\max}$, so
+$u, v \le C_{\max}$ and
+\[
+  \kappa \lfloor N/2 \rfloor \ge A(\lfloor N/2 \rfloor) B(\lfloor N/2 \rfloor)
+  \ge (A(N) - C_{\max})(B(N) - C_{\max}) = N - o(N),
+\]
+forcing $\kappa \ge 2 > 8/5$, contradiction.
+
+Suppose $b_N \le N/2$, and write $x := b_N$, $y := \min_N^+ B$. Since $x \le N - x$,
+$B(N - x) = B(N)$, while every $a \in A \cap (N - x, N]$ gives a crossing pair $(a, x)$,
+so $A(N) - A(N - x) \le C_{\max}$. Since $N - x \ge N/2 \ge N_\kappa$,
+\[
+  \kappa(N - x) \ge A(N - x) B(N - x) \ge (A(N) - C_{\max}) B(N) = N - o(N),
+\]
+forcing $x/N \le (\kappa - 1)/\kappa + o(1) < 3/8 - \delta_0$ because $\kappa < 8/5$.
+
+Next, if $y < 3x + n_0$, then $y > N$ gives $x > (N - n_0)/3 > (1/4 + \delta_0)N$ and
+$y < (4 - \eta)x$ (taking $\delta_0 \le 1/24$, $\eta \le 1/2$, and $x \ge 2n_0$ since
+$B(x) = B(N) \to \infty$). If instead $y \ge 3x + n_0$, applying Lemma~\ref{lem:zhang}
+with $(A, B)$ swapped at $t = x$ gives
+$B(y + x) \ge 2B(x) - C_{\mathrm{zh}}$ and $B(x) A(y + x) \ge y - C_{\mathrm{zh}}$.
+Multiplying by $B(x) = B(N)$ and invoking $A(y + x)B(y + x) \le \kappa(y + x)$ yields
+\[
+  (2 - o(1)) y \le \kappa (y + x).
+\]
+Because $y > N$, this gives $x/N > (2 - \kappa)/\kappa - o(1) > 1/4 + \delta_0$.
+Furthermore, if $y \ge (4 - \eta) x$, then $(y + x)/y \le (5 - \eta)/(4 - \eta)$,
+forcing $\kappa \ge (2 - o(1))(4 - \eta)/(5 - \eta)$, contradicting $\kappa < 8/5$ once
+$\eta > 0$ satisfies $2(4 - \eta)/(5 - \eta) > \kappa$. Finally, $a_N \le N/2$ and
+$b_N \le N/2$ cannot hold simultaneously, since otherwise $a_N + b_N < 2(3/8 - \delta_0)N < N$,
+contradicting~\eqref{eq:sum-ab}.
+\end{proof}
+
+\subsection{Pure-measure one-step binary splitting and exact endpoint asymptotics}
+
+Proposition~\ref{prop:coarse} and Lemma~\ref{lem:sum-endpoints} completely bypass the
+degenerate $(\delta_0, \cL_{[0, 1]})$ limit case. We now prove that the rescaled
+endpoints converge to $\{2/3, 1/3\}$ via a self-contained pure-measure splitting
+argument avoiding both Prokhorov's theorem and Radon--Nikodym derivatives.
+
+For a finite Borel measure $\mu$ on $\R$, write
+$\widehat{\mu}(\xi) := \int_{\R} e^{-2\pi i \xi x}\,d\mu(x)$. If $\mu$ is a probability
+measure supported on $[0, r]$ with right-continuous CDF $F(x) = \mu((-\infty, x])$,
+Fubini's theorem gives
+\begin{equation}
+  \label{eq:ibp}
+  \widehat{\mu}(\xi) = e^{-2\pi i \xi r} + 2\pi i \xi \int_0^r e^{-2\pi i \xi t} F(t)\,dt.
+\end{equation}
+Convolving any bounded measurable $1$-periodic function $w : \R \to \R$ whose integer
+Fourier coefficients vanish with the Fej\'er kernel
+$K_N(t) = \frac{1}{N}\sum_{m=0}^{N-1}\sum_{j=-m}^{m} e^{2\pi i j t} = \frac{\sin^2(N\pi t)}{N\sin^2(\pi t)}$
+yields $w(y) = 0$ at every continuity point $y$ of $w$. Combining Fej\'er uniqueness
+with~\eqref{eq:ibp} and density of continuity points of monotone functions gives three
+immediate corollaries for probability measures on compact intervals:
+\begin{enumerate}
+  \item[(i)] \emph{(Uniform identification)} If $\mathrm{supp}(\mu) \subseteq [-1/2, 1/2]$
+        and $\widehat{\mu}(k) = 0$ for all $k \in \Z \setminus \{0\}$, then
+        $\mu = \cL_{[-1/2, 1/2]}$.
+  \item[(ii)] \emph{(Fourier uniqueness on $(-1/2, 1/2)$)} If $\mu_1, \mu_2$ are
+        probability measures supported on $[-a, a]$ ($0 < a < 1/2$) with
+        $\widehat{\mu_1}(k) = \widehat{\mu_2}(k)$ for all $k \in \Z$, then
+        $\mu_1 = \mu_2$.
+  \item[(iii)] \emph{($1/d$-periodicity)} If $\mathrm{supp}(\mu) \subseteq [0, 1]$ with
+        CDF $F$ and $\widehat{\mu}(k) = 0$ whenever $d \nmid k$ ($d \ge 2$), then
+        $F(x + 1/d) = F(x) + 1/d$ for all $x \in [0, 1 - 1/d)$.
+\end{enumerate}
+
+\begin{lemma}[One-step binary splitting below $8/5$]
+\label{lem:binary-split}
+Let $\mu, \nu$ be Borel probability measures on $\R$ with right-continuous CDFs $F, G$,
+and suppose $\kappa < 8/5$ and $r_\nu \in (1/4, 3/8)$ satisfy:
+\begin{enumerate}
+  \item $F(x) = 0$ for $x < 0$, $F(x) = 1$ for $x \ge 1 - r_\nu$, and $F(x) < 1$ for
+        $x < 1 - r_\nu$; $G(x) = 0$ for $x < 0$, $G(x) = 1$ for $x \ge r_\nu$, and
+        $G(x) < 1$ for $x < r_\nu$;
+  \item $\widehat{\mu}(\xi)\,\widehat{\nu}(\xi) = \int_0^1 e^{-2\pi i \xi t}\,dt$ for all
+        $\xi \in \R$ (so $\mu * \nu = \cL_{[0, 1]}$);
+  \item $F(t) G(t) \le \kappa t$ for all $t \in (0, 1)$.
+\end{enumerate}
+Then $F(x + 1/2) = F(x) + 1/2$ for all $x \in [0, 1/2)$.
+\end{lemma}
+
+\begin{proof}
+Set $a := (1 - r_\nu)/2 \in (5/16, 3/8)$ and $b := r_\nu/2 \in (1/8, 3/16)$, so
+$a + b = 1/2$, and center the measures via $\tilde{\mu} := \mu(\cdot + a)$ on $[-a, a]$
+and $\tilde{\nu} := \nu(\cdot + b)$ on $[-b, b]$. Then
+$\widehat{\tilde{\mu}}(\xi)\,\widehat{\tilde{\nu}}(\xi) = \int_{-1/2}^{1/2} e^{-2\pi i \xi t}\,dt$,
+which vanishes on $\Z \setminus \{0\}$ and is nonzero on $\R \setminus (\Z \setminus \{0\})$.
+
+\emph{Step~A (Symmetry).} Write $\check{\mu}(E) := \tilde{\mu}(-E)$, so
+$\widehat{\check{\mu}}(\xi) = \overline{\widehat{\tilde{\mu}}(\xi)}$. For every
+$k \in \Z \setminus \{0\}$, $\widehat{\check{\mu}}(k)\,\widehat{\tilde{\nu}}(k) = 0$
+(since $\widehat{\tilde{\mu}}(k) = 0$ whenever $\widehat{\tilde{\nu}}(k) \ne 0$). Since
+$\mathrm{supp}(\check{\mu} * \tilde{\nu}) \subseteq [-1/2, 1/2]$, corollary~(i) gives
+$\check{\mu} * \tilde{\nu} = \cL_{[-1/2, 1/2]} = \tilde{\mu} * \tilde{\nu}$. Dividing by
+$\widehat{\tilde{\nu}}(\xi) \ne 0$ on $\R \setminus (\Z \setminus \{0\})$ and using
+continuity of Fourier transforms gives $\overline{\widehat{\tilde{\mu}}(\xi)} = \widehat{\tilde{\mu}}(\xi)$
+for all $\xi \in \R$; hence $\check{\mu} = \tilde{\mu}$ by corollary~(ii), and
+similarly $\widehat{\tilde{\nu}}$ is real-valued and $\check{\nu} = \tilde{\nu}$.
+
+\emph{Step~B (Trigonometric barrier).} Because $b < 3/16 < 1/4$, $\cos(2\pi x) > 0$ on
+$[-b, b]$, so $\widehat{\tilde{\nu}}(1) = \int_{-b}^{b} \cos(2\pi x)\,d\tilde{\nu}(x) > 0$,
+forcing $\widehat{\tilde{\mu}}(1) = 0$. We claim $\widehat{\tilde{\nu}}(2) = 0$ or
+$\widehat{\tilde{\nu}}(3) = 0$. Suppose not; then $\widehat{\tilde{\mu}}(k) = 0$ for
+$k \in \{1, 2, 3\}$. Consider
+\[
+  P(x) := \Bigl(\cos(2\pi x) + \frac{1}{\sqrt{2}}\Bigr)\Bigl(\cos(2\pi x) - \frac{1}{\sqrt{2}}\Bigr)^2
+  = \frac{1}{4}\cos(6\pi x) - \frac{1}{2\sqrt{2}}\cos(4\pi x) + \frac{1}{4}\cos(2\pi x).
+\]
+Then $\int_{-a}^{a} P(x)\,d\tilde{\mu}(x) = 0$. Yet on $[-a, a] \subset (-3/8, 3/8)$ we
+have $\cos(2\pi x) \ge \cos(2\pi a) > -1/\sqrt{2}$, so $P(x) \ge 0$ everywhere on
+$[-a, a]$, while on $(1/4, a]$ we have $\cos(2\pi x) \le 0$ and hence
+$P(x) \ge \frac{1}{2}(\cos(2\pi a) + 1/\sqrt{2}) > 0$. Because $a > 5/16 > 1/4$ and
+$F(x) < 1$ for $x < 1 - r_\nu$, we have $\tilde{\mu}((1/4, a]) > 0$, forcing
+$\int_{-a}^{a} P(x)\,d\tilde{\mu}(x) > 0$, contradiction.
+
+\emph{Step~C (Eliminating $\widehat{\tilde{\nu}}(2) \ne 0,\, \widehat{\tilde{\nu}}(3) = 0$).}
+Assume for contradiction that $\widehat{\tilde{\nu}}(2) \ne 0$ and
+$\widehat{\tilde{\nu}}(3) = 0$, so $\widehat{\tilde{\mu}}(1) = \widehat{\tilde{\mu}}(2) = 0$.
+First, $b \le 1/6$: otherwise $a = 1/2 - b < 1/3$, and the identity
+$\cos(2\pi x) - \cos(4\pi x) = 2\sin(3\pi x)\sin(\pi x)$ is nonnegative on $[-a, a]$
+and strictly positive on $(1/4, a]$, contradicting $\int (\cos 2\pi x - \cos 4\pi x)\,d\tilde{\mu} = 0$.
+
+Now $2b \le 1/3$. Split $\tilde{\mu} = \mu_1 + \mu_2$ with
+$\mu_1 := \tilde{\mu}|_{[-b, a]}$ and $\mu_2 := \tilde{\mu}|_{[-a, -b)}$, and set
+$\lambda_j := \mu_j * \tilde{\nu}$. Then $\lambda_1 + \lambda_2 = \cL_{[-1/2, 1/2]}$,
+$\mathrm{supp}(\lambda_1) \subseteq [-2b, 1/2]$, and
+$\mathrm{supp}(\lambda_2) \subseteq [-1/2, 0]$, whence $\lambda_1|_{(0, 1/2]} = \cL_{(0, 1/2]}$.
+Taking imaginary parts of $\widehat{\lambda_1}(3) = \widehat{\mu_1}(3)\,\widehat{\tilde{\nu}}(3) = 0$
+gives
+\[
+  0 = \int_{[-2b, -1/6)} (-\sin 6\pi x)\,d\lambda_1
+    + \int_{[-1/6, 0]} (-\sin 6\pi x)\,d\lambda_1
+    + \int_0^{1/2} (-\sin 6\pi x)\,dx.
+\]
+Since $\int_0^{1/2} (-\sin 6\pi x)\,dx = -\frac{1}{3\pi}$ and
+$\int_{[-1/6, 0]} (-\sin 6\pi x)\,d(\lambda_1 + \lambda_2) = \frac{1}{3\pi}$,
+subtracting yields
+\[
+  \int_{[-1/6, 0]} (-\sin 6\pi x)\,d\lambda_2 + \int_{[-2b, -1/6)} \sin(6\pi x)\,d\lambda_1 = 0.
+\]
+Both integrands are nonnegative and strictly positive on the open intervals
+$(-1/6, 0)$ and $(-2b, -1/6)$ (as $-1/3 \le -2b$), while singletons are null since
+$\lambda_1, \lambda_2 \le \cL_{[-1/2, 1/2]}$. Hence $\lambda_2([-1/6, 0]) = 0$ and
+$\lambda_1([-2b, -1/6)) = 0$, forcing $\lambda_1 = \cL_{[-1/6, 1/2]}$.
+Therefore, for any $k \in \Z \setminus \{0\}$ with $\widehat{\tilde{\nu}}(k) = 0$,
+\[
+  0 = \operatorname{Re}\widehat{\lambda_1}(k) = \int_{-1/6}^{1/2} \cos(2\pi k x)\,dx
+    = \frac{\sin(\pi k / 3)}{2\pi k},
+\]
+forcing $3 \mid k$. Consequently $\widehat{\mu}(k) = 0$ whenever $3 \nmid k$, so by
+corollary~(iii), $F(x + 1/3) = F(x) + 1/3$ for $x \in [0, 2/3)$. Evaluating at
+$t_1 := 2/3 - r_\nu \in (1/4, 5/12)$ (noting $t_1 + 1/3 = 1 - r_\nu$ and
+$t_1 \ge r_\nu$ since $r_\nu = 2b \le 1/3$) gives $F(t_1) = 2/3$ and $G(t_1) = 1$, whence
+\[
+  \frac{2}{3} = F(t_1) G(t_1) \le \kappa\Bigl(\frac{2}{3} - r_\nu\Bigr)
+  < \frac{8}{5}\Bigl(\frac{2}{3} - \frac{1}{4}\Bigr) = \frac{2}{3},
+\]
+a contradiction.
+
+\emph{Step~D (Conclusion from $\widehat{\tilde{\nu}}(2) = 0$).}
+We must have $\widehat{\tilde{\nu}}(2) = 0$. Define the positive measure
+$\rho := \tilde{\mu}(\{0\})\,\delta_0 + 2\,\tilde{\mu}|_{(0, a]}$ supported on $[0, a]$,
+so by symmetry of $\tilde{\mu}$ we have $\rho + \check{\rho} = 2\tilde{\mu}$. Setting
+$\lambda := \rho * \tilde{\nu}$ gives $\mathrm{supp}(\lambda) \subseteq [-b, 1/2]$ and,
+by symmetry of $\tilde{\nu}$, $\lambda + \check{\lambda} = 2\cL_{[-1/2, 1/2]}$.
+From $\operatorname{Im}\widehat{\lambda}(2) = \operatorname{Im}(\widehat{\rho}(2)\,\widehat{\tilde{\nu}}(2)) = 0$,
+we obtain
+\[
+  0 = \int_{[-b, 0)} (-\sin 4\pi x)\,d\lambda + \int_{[0, 1/2]} (-\sin 4\pi x)\,d\lambda.
+\]
+On the other hand,
+$\int_{[0, 1/2]} (-\sin 4\pi x)\,d(\lambda + \check{\lambda}) = 2\int_0^{1/2}(-\sin 4\pi x)\,dx = 0$,
+and substituting $x \mapsto -x$ yields
+$\int_{[0, 1/2]} (-\sin 4\pi x)\,d\check{\lambda} = \int_{[-b, 0)} \sin(4\pi x)\,d\lambda$.
+Hence $2\int_{[-b, 0)} (-\sin 4\pi x)\,d\lambda = 0$. Since $-\sin(4\pi x) > 0$ strictly on
+$[-b, 0) \subset (-1/4, 0)$, this forces $\lambda([-b, 0)) = 0$, so
+$\lambda = 2\cL_{[0, 1/2]}$. Thus whenever $k \in \Z \setminus \{0\}$ satisfies
+$\widehat{\tilde{\nu}}(k) = 0$, we have
+\[
+  0 = \operatorname{Im}\widehat{\lambda}(k) = 2\int_0^{1/2} (-\sin 2\pi k x)\,dx
+    = \frac{\cos(\pi k) - 1}{\pi k},
+\]
+forcing $2 \mid k$. Hence $\widehat{\mu}(k) = 0$ for every odd integer $k$, and
+corollary~(iii) with $d = 2$ yields $F(x + 1/2) = F(x) + 1/2$ for all $x \in [0, 1/2)$.
+\end{proof}
+
+\begin{proposition}[Fixed point $r_\nu = 1/3$ by dynamical iteration]
+\label{prop:one-third}
+Under the hypotheses of Lemma~\ref{lem:binary-split}, we must have $r_\nu = \frac{1}{3}$.
+\end{proposition}
+
+\begin{proof}
+By Lemma~\ref{lem:binary-split}, $F(x + 1/2) = F(x) + 1/2$ on $[0, 1/2)$, so
+$F(1/2 - r_\nu) = F(1 - r_\nu) - 1/2 = 1/2$ while $F(x) < 1/2$ for $x < 1/2 - r_\nu$.
+Define the rescaled probability CDFs
+\[
+  \widetilde{F}(t) := G(t/2), \qquad
+  \widetilde{G}(t) := \begin{cases} 0 & t < 0, \\ 2F(t/2) & 0 \le t < 1 - 2r_\nu, \\ 1 & t \ge 1 - 2r_\nu. \end{cases}
+\]
+Setting $r_\nu' := 1 - 2r_\nu$, we have $\widetilde{F} = 1$ on $[2r_\nu, \infty)$
+($2r_\nu = 1 - r_\nu'$) and $\widetilde{G} = 1$ on $[r_\nu', \infty)$, with strict
+inequality below those thresholds. Since $\mu$ splits into two half-mass translates by
+$1/2$, $\widehat{\mu}(\xi) = \frac{1 + e^{-\pi i \xi}}{2}\,\widehat{\widetilde{\nu}}(2\xi)$,
+so $\widehat{\widetilde{\mu}}(\xi)\,\widehat{\widetilde{\nu}}(\xi) = \int_0^1 e^{-2\pi i \xi t}\,dt$.
+Moreover, for every $t \in (0, 1)$,
+$\widetilde{F}(t)\widetilde{G}(t) \le 2 F(t/2) G(t/2) \le 2\kappa (t/2) = \kappa t$.
+
+Crucially, $r_\nu' \in (1/4, 3/8)$ holds automatically. Indeed, since $r_\nu \in (1/4, 3/8)$,
+we have $r_\nu' = 1 - 2r_\nu > 1/4$, and also $r_\nu + 1/2 > 1 - r_\nu$, so
+$F(r_\nu) = F(r_\nu + 1/2) - 1/2 = 1 - 1/2 = 1/2$ while $G(r_\nu) = 1$.
+Evaluating $F(x) G(x) \le \kappa x$ at $x = r_\nu \in (0, 1)$ gives
+\[
+  \frac{1}{2} = F(r_\nu) G(r_\nu) \le \kappa r_\nu < \frac{8}{5} r_\nu,
+\]
+forcing $r_\nu > 5/16$ and hence $r_\nu' = 1 - 2r_\nu < 3/8$.
+
+Thus the map $T(r) := 1 - 2r$ preserves all hypotheses of Lemma~\ref{lem:binary-split}
+and keeps every iterate $r_k := T^k(r_\nu)$ inside $(1/4, 3/8)$. Since
+$|r_k - 1/3| = 2^k |r_\nu - 1/3| < 1/8$ for all $k \ge 0$, we conclude $r_\nu = 1/3$.
+\end{proof}
+
+\begin{theorem}[Step~1: Exact Endpoint Asymptotics]
+\label{thm:step1}
+Let $0 \in A \cap B$ be normalized infinite almost perfect additive complements with
+$\Lambda(A, B) < 8/5$, and let $L := L(A, B)$. For every $\varepsilon > 0$, there exists
+$N_1$ such that for every $N \ge N_1$ with $A(N)B(N) - N = L$, either
+\[
+  \Bigl|a_N - \frac{2}{3} N\Bigr| < \varepsilon N \quad\text{and}\quad \Bigl|b_N - \frac{1}{3} N\Bigr| < \varepsilon N,
+\]
+or the same holds with $A$ and $B$ swapped.
+\end{theorem}
+
+\begin{proof}
+Suppose for contradiction that for some $\varepsilon > 0$ there is a strictly increasing
+sequence $N_j \to \infty$ with $A(N_j)B(N_j) - N_j = L$ violating both alternatives.
+By Lemma~\ref{lem:basic}(2), $\cC(N_j) = C$ is constant for large $j$. By
+Proposition~\ref{prop:coarse}, after passing to a subsequence and possibly swapping $A$
+and $B$, every $N_j$ satisfies $b_{N_j}/N_j \in (1/4 + \delta_0, 3/8 - \delta_0)$.
+Passing to a further subsequence, $b_{N_j}/N_j \to \alpha \in [1/4 + \delta_0, 3/8 - \delta_0] \subset (1/4, 3/8)$,
+and by Lemma~\ref{lem:sum-endpoints}, $a_{N_j}/N_j \to 1 - \alpha$.
+
+Form the empirical CDFs $F_j(t) := A(\lfloor t N_j \rfloor)/A(N_j)$ and
+$G_j(t) := B(\lfloor t N_j \rfloor)/B(N_j)$ on $[0, 1]$ (extended by $0$ on $(-\infty, 0)$
+and $1$ on $[1, \infty)$). By Helly diagonal selection on $\Q$ (sequential compactness of
+$[0, 1]^{\Q}$), after passing to a subsequence, $F_j(q) \to F_0(q)$ and
+$G_j(q) \to G_0(q)$ for every $q \in \Q$; setting $F(t) := \inf_{q > t} F_0(q)$ and
+$G(t) := \inf_{q > t} G_0(q)$ yields right-continuous probability CDFs with
+$F_j(t) \to F(t)$ and $G_j(t) \to G(t)$ at every continuity point $t$. Since
+$F_j(t) = 1$ for $t \ge a_{N_j}/N_j$ and $G_j(t) = 1$ for $t \ge b_{N_j}/N_j$, we have
+$F = 1$ on $[1 - \alpha, \infty)$ and $G = 1$ on $[\alpha, \infty)$.
+For every $\xi \in \R$, dominated convergence in~\eqref{eq:ibp} gives
+$\widehat{\mu_{F_j}}(\xi) \to \widehat{\mu_F}(\xi)$ and
+$\widehat{\mu_{G_j}}(\xi) \to \widehat{\mu_G}(\xi)$, while the finite rectangle
+identity~\eqref{eq:rect} and Riemann sum convergence give
+\[
+  \widehat{\mu_{F_j}}(\xi)\,\widehat{\mu_{G_j}}(\xi)
+  = \frac{1}{N_j + L}\sum_{k=0}^{N_j - 1} e^{-2\pi i \xi k / N_j} + O_{\xi}\!\Bigl(\frac{1}{N_j}\Bigr)
+  \longrightarrow \int_0^1 e^{-2\pi i \xi t}\,dt.
+\]
+Hence $\mu_F * \mu_G = \cL_{[0, 1]}$ (by corollary~(i) after shifting by $1/2$).
+If $G(x) = 1$ for some $x < \alpha$, then $\mathrm{supp}(\mu_F * \mu_G) \subseteq [0, 1 - \alpha + x] \subsetneq [0, 1]$,
+contradicting $\mu_F * \mu_G = \cL_{[0, 1]}$; hence $G(x) < 1$ for all $x < \alpha$,
+and symmetrically $F(x) < 1$ for all $x < 1 - \alpha$. Finally, for every $t \in (0, 1)$,
+approaching $t$ from the right by common continuity points gives
+$F(t)G(t) \le \kappa t$ from $A(\lfloor u N_j \rfloor) B(\lfloor u N_j \rfloor) \le \kappa u N_j$
+and $A(N_j)B(N_j) = N_j + L$. Proposition~\ref{prop:one-third} therefore forces
+$\alpha = 1/3$, whence $a_{N_j}/N_j \to 2/3$ and $b_{N_j}/N_j \to 1/3$, contradicting
+the choice of $\{N_j\}$.
+\end{proof}
+
+% ============================================================================
+\section{Step~2: Quantitative Differences and Exact Gap Beyond $N$}
+\label{sec:step2}
+% ============================================================================
+
+To enable $K$-fold iteration across levels whose excess may temporarily exceed $L(A, B)$,
+we prove the modular difference lemma at an \emph{arbitrary} level $N \ge n_0$ with
+explicit dependence on $\Delta = A(N)B(N) - N$ and $\cC(N)$.
+
+\begin{lemma}[Arbitrary-level quantitative difference lemma]
+\label{lem:diff}
+Let $r_{A, B}(n) = 1$ for all $n \ge n_0 \ge 1$, and let $N \ge n_0$ satisfy
+$N \notin A \cup B$. Put $S_2 := \sum_{n=0}^{n_0 - 1} r_{A, B}(n)(r_{A, B}(n) - 1)$,
+$S_A := A \cap [0, N)$, and $S_B := B \cap [0, N)$. Then the number of residues
+$r \in \{0, 1, \dots, N - 1\}$ with no representation $b - a \equiv r \pmod{N}$
+($a \in S_A$, $b \in S_B$) is at most
+\begin{equation}
+  \label{eq:diff-bound}
+  \bigl|A(N)B(N) - N\bigr| + S_2 + 2 n_0 \bigl(\cC(N) + 1\bigr).
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+For $r \in [0, N)$, let $R(r) := \#\{(a, b) \in S_A \times S_B : a + b \equiv r \pmod{N}\}$
+and $D(r) := \#\{(a, b) \in S_A \times S_B : b - a \equiv r \pmod{N}\}$.
+Clearly $\sum_{r=0}^{N-1} R(r) = \sum_{r=0}^{N-1} D(r) = A(N)B(N)$, and the bijection
+$((a_1, b_1), (a_2, b_2)) \mapsto ((a_1, b_2), (a_2, b_1))$ yields the additive energy
+identity $\sum_{r=0}^{N-1} R(r)^2 = \sum_{r=0}^{N-1} D(r)^2$, hence
+$\sum_{r=0}^{N-1} D(r)(D(r) - 1) = \sum_{r=0}^{N-1} R(r)(R(r) - 1)$.
+
+Write $r_N(m) := \#\{(a, b) \in S_A \times S_B : a + b = m\} \le r_{A, B}(m)$, so
+$R(r) = r_N(r) + r_N(r + N)$ for $0 \le r < N$. Since $r + N \ge n_0$, we have
+$r_N(r + N) \le 1$, and $r_N(r) \le n_0$ for all $r < N$ (as $r(r) \le r + 1 \le n_0$
+for $r < n_0$ and $r(r) = 1 \le n_0$ for $r \ge n_0$). Moreover
+$\sum_{r=0}^{N-1} r_N(r + N) = r_N(N) + \sum_{r=1}^{N-1} r_N(r + N) \le 1 + \cC(N)$.
+Using $r_N(r + N) \in \{0, 1\}$,
+\[
+  R(r)(R(r) - 1) = r_N(r)(r_N(r) - 1) + 2 r_N(r) r_N(r + N)
+  \le r_N(r)(r_N(r) - 1) + 2 n_0\, r_N(r + N).
+\]
+Summing over $0 \le r < N$ gives
+$\sum_{r=0}^{N-1} R(r)(R(r) - 1) \le S_2 + 2 n_0(\cC(N) + 1)$.
+Finally, the elementary inequality $\mathbf{1}_{d = 0} \le 1 - d + d(d - 1)$ valid for
+all $d \in \Z_{\ge 0}$ yields
+\[
+  \#\{r < N : D(r) = 0\}
+  \le \sum_{r=0}^{N-1} \bigl(1 - D(r) + D(r)(D(r) - 1)\bigr)
+  = \bigl(N - A(N)B(N)\bigr) + \sum_{r=0}^{N-1} R(r)(R(r) - 1),
+\]
+giving~\eqref{eq:diff-bound}.
+\end{proof}
+
+Define the truncated generating polynomials in $\Z[z]$:
+\begin{align*}
+  A_N(z) &:= \sum_{a \in A \cap [0, N]} z^a, &
+  B_N(z) &:= \sum_{b \in B \cap [0, N]} z^b, &
+  B_N^{(1)}(z) &:= \sum_{b \in B \cap [y, y + \lfloor N/2 \rfloor]} z^b, \\
+  P(z) &:= \sum_{n=0}^{n_0 - 1} \bigl(r_{A, B}(n) - 1\bigr) z^n, &
+  Q(z) &:= 1 + (1 - z) P(z), &
+  E_N(z) &:= \sum_{\substack{a \in A,\, b \in B \\ a, b \le N < a + b}} z^{a + b},
+\end{align*}
+where $y := \min_N^+ B$. Notice $E_N(1) = \cC(N)$, $Q(0) = 1$ (since $0 \in A \cap B$
+forces $r(0) = 1$), $Q(1) = 1$, and $\deg Q \le n_0$. For every $N \ge n_0$,
+\begin{equation}
+  \label{eq:poly-identity}
+  A_N(z) B_N(z) = \frac{1 - z^{N+1}}{1 - z} + P(z) + E_N(z),
+\end{equation}
+so defining
+\begin{equation}
+  \label{eq:FN-def}
+  F_N(z) := Q(z) - (1 - z) A_N(z) B_N(z) \in \Z[z]
+\end{equation}
+gives the exact identity
+\begin{equation}
+  \label{eq:FN-E}
+  F_N(z) = z^{N+1} - (1 - z) E_N(z),
+\end{equation}
+and in particular $|F_N(e^{i\theta})| \le 1 + 2\cC(N)$ for all $\theta \in \R$.
+
+\begin{proposition}[Step~2: Gap beyond $N$, $y$-bound, and approximate doubling]
+\label{prop:step2}
+Fix $\eta > 0$ and $\Delta_{\max}, C_{\max} \ge 0$, and put
+$\varepsilon := \min(1/30,\, \eta/24)$. There exists $N_2$ such that for every
+$N \ge N_2$ satisfying $|A(N)B(N) - N| \le \Delta_{\max}$, $\cC(N) \le C_{\max}$,
+$|a_N - \frac{2}{3} N| < \varepsilon N$, $|b_N - \frac{1}{3} N| < \varepsilon N$, and
+$y := \min_N^+ B < (4 - \eta) b_N$:
+\begin{enumerate}
+  \item $A \cap (N,\, y + \lfloor N/2 \rfloor] = \emptyset$;
+  \item $N + 1 \le y \le N + 1 + \cC(N)$;
+  \item for every integer $0 \le t \le \lfloor N/2 \rfloor$,
+        \[
+          \bigl|B(y + t) - B(N) - B(t)\bigr| \le \|P\|_1 + \cC(N),
+        \]
+        where $\|P\|_1 := \sum_{n=0}^{n_0 - 1} |r_{A, B}(n) - 1|$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+For large $N$, Lemma~\ref{lem:basic}(4) gives $N \notin A \cup B$, and Lemma~\ref{lem:diff}
+bounds the exceptional residue set $\mathcal{E}_N \subseteq [0, N)$ by
+$E_{\mathrm{diff}} := \Delta_{\max} + S_2 + 2n_0(C_{\max} + 1)$. By eventual difference
+uniqueness, whenever $(a, b) \in A \times B$ has $\max(a, b) > N$ and
+$b_N - N < b - a < N - a_N$, the residue $(b - a) \bmod N$ must lie in $\mathcal{E}_N$:
+otherwise $b - a \equiv b' - a' \pmod{N}$ for some $(a', b') \in S_A \times S_B$, and
+since $|(b - a) - (b' - a')| < N$ we get $b - a = b' - a'$, contradicting $\max(a, b) > N \ge n_0$.
+
+\emph{Proof of~(1).} Suppose for contradiction that there exists
+$a_0 \in A \cap (N,\, y + \lfloor N/2 \rfloor]$. Note
+$y < (4 - \eta)(\frac{1}{3} + \varepsilon)N \le (\frac{4}{3} - \frac{\eta}{6})N$, so
+$y - a < N - a_N$ for every $a \in A_{\mathrm{mid}} := A \cap (N,\, 2N - a_N - 1]$, and
+$y - a > b_N - N$ as well. Since the interval $(N, 2N - a_N - 1]$ has length $< N$, the
+map $a \mapsto (y - a) \bmod N$ injects $A_{\mathrm{mid}}$ into $\mathcal{E}_N$, giving
+$|A_{\mathrm{mid}}| \le E_{\mathrm{diff}}$. Similarly, every
+$b \in B_{\mathrm{mid}} := B \cap (N,\, 2N - a_N - 1]$ satisfies $b \ge y$, whence
+$b - a_0 \ge -\lfloor N/2 \rfloor > b_N - N$ and $b - a_0 < N - a_N$, so
+$b \mapsto (b - a_0) \bmod N$ injects $B_{\mathrm{mid}}$ into $\mathcal{E}_N$ and
+$|B_{\mathrm{mid}}| \le E_{\mathrm{diff}}$. Yet every integer in
+$I := [a_N + b_N + 1,\, 2N - a_N - 1]$ has $r(n) = 1$, and its unique representation
+$n = a + b$ must use either $a \in A_{\mathrm{mid}}$ (with $b \in S_B$) or
+$b \in B_{\mathrm{mid}}$ (with $a \in S_A$), forcing
+$|I| \le E_{\mathrm{diff}}(A(N) + B(N)) = o(N)$. On the other hand,
+Lemma~\ref{lem:sum-endpoints} gives $a_N + b_N = N + o(N)$, so
+$|I| = N - a_N - o(N) \ge \frac{1}{4}N$, a contradiction.
+
+\emph{Proof of~(2).} Clearly $y \ge N + 1$. Every integer $n \in [N + 1,\, y - 1]$ has
+$r(n) = 1$ and, by~(1) and the minimality of $y = \min_N^+ B$, its unique representation
+$n = a + b$ must satisfy $a \le N$ and $b \le N$, i.e., $(a, b)$ is a crossing pair at
+level $N$. Because the map $n \mapsto (a, b)$ is injective into the crossing pairs,
+$y - 1 - N \le \cC(N)$, giving $y \le N + 1 + \cC(N)$.
+
+\emph{Proof of~(3).} Let $f := \mathbf{1}_{A \cap [0, N]}$, $g := \mathbf{1}_{B \cap [0, N]}$,
+$g_1(n) := \mathbf{1}_{B}(y + n)$, $h(n) := 1$, $p(n) := \mathbf{1}_{n < n_0}(r(n) - 1)$,
+and $\tilde{e}(n) := [z^{y+n}] E_N(z) \ge 0$. For $0 \le t \le \lfloor N/2 \rfloor$:
+by~\eqref{eq:poly-identity}, $(f * g)(n) = h(n) + p(n)$ for all $n \le t$; meanwhile,
+since $A \cap (N, y + \lfloor N/2 \rfloor] = \emptyset$ and $B \cap (N, y) = \emptyset$,
+the unique representation of $y + n$ uses either a crossing pair $(a, b) \in S_A \times S_B$
+or $a \in A \cap [0, N]$ and $b \ge y$, giving
+$(f * g_1)(n) = h(n) - \tilde{e}(n)$ for all $n \le t$. By associativity and
+commutativity of finite convolution,
+\[
+  ((g_1 - g) * h)(t) = (g_1 * (f * g) - g * (f * g_1))(t) - (g_1 * p)(t) + (g * \tilde{e})(t)
+  = (g * \tilde{e})(t) - (g_1 * p)(t).
+\]
+Since $((g_1 - g) * h)(t) = B(y + t) - B(N) - B(t)$, $|(g * \tilde{e})(t)| \le \sum_m [z^m] E_N = \cC(N)$,
+and $|(g_1 * p)(t)| \le \|P\|_1$, part~(3) follows.
+\end{proof}
+
+% ============================================================================
+\section{Step~3: Exact Polynomial Doubling, $L \ge 1$, and $K$-Fold Iteration}
+\label{sec:step3}
+% ============================================================================
+
+We now upgrade the approximate doubling of Proposition~\ref{prop:step2} into an
+\emph{exact} algebraic doubling identity in $\Z[z]$, directly handling both $d = 0$ and
+$d \ge 1$ without requiring Gauss's lemma at this stage.
+
+\begin{theorem}[Step~3: Exact Polynomial Doubling]
+\label{thm:step3}
+Under the hypotheses of Proposition~\ref{prop:step2} (with $N \ge N_3$ sufficiently
+large), let $y := \min_N^+ B$, $d := y - (N + 1) \ge 0$, $N' := 2y - 1$,
+$B_1 := B_N^{(1)} = \sum_{b \in B \cap [y, y + \lfloor N/2 \rfloor]} z^b$, and define
+\begin{equation}
+  \label{eq:F1-def}
+  F_1(z) := Q(z) - (1 - z) A_N(z) \bigl(B_N(z) + B_1(z)\bigr) \in \Z[z].
+\end{equation}
+Then:
+\begin{enumerate}
+  \item \emph{(Order of vanishing)} $[z^n] F_N = 0$ for all $n < y$, and $[z^y] F_N = 1$.
+  \item \emph{(Exact algebraic identities in $\Z[z]$)}
+        \begin{equation}
+          \label{eq:step3-ids}
+          Q B_1 = B_N F_N, \qquad F_N B_1 = B_N F_1, \qquad F_N^2 = Q F_1.
+        \end{equation}
+  \item \emph{(Support, counts, and excess at $N' = 2y - 1$)}
+        $A \cap [0, N'] = A \cap [0, N]$,
+        $B \cap [0, N'] = (B \cap [0, N]) \cup (B \cap [y, y + \lfloor N/2 \rfloor])$,
+        $A(N') = A(N)$, $B(N') = 2 B(N)$, $F_{N'} = F_1$,
+        \begin{align}
+          \label{eq:excess-dbl}
+          A(N') B(N') - N' &= 2\bigl(A(N) B(N) - N\bigr) - 1 - 2d, \\
+          \label{eq:cross-dbl}
+          \cC(N') &= \cC(N) + \bigl(A(N) B(N) - N - 1\bigr) - 2d,
+        \end{align}
+        $a_{N'} = a_N$, and $b_{N'} + \deg Q = b_N + \deg F_N$ with
+        $y \le \deg F_N \le a_N + b_N + 1$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+\emph{Proof of~(1).} Since $A \cap (N, y + \lfloor N/2 \rfloor] = \emptyset$ and
+$B \cap (N, y) = \emptyset$, for every $n \in [N + 1, y - 1]$ the unique representation
+$n = a + b$ satisfies $a, b \le N$, so $[z^n] E_N = 1$; at $n = y$, $(0, y)$ is the
+unique representation of $y$, so no pair $(a, b)$ with $a, b \le N$ sums to $y$, giving
+$[z^y] E_N = 0$. Checking $d = 0$ ($y = N + 1$) and $d \ge 1$ ($y \ge N + 2$) directly
+from $F_N = z^{N+1} - (1 - z)E_N$ yields $[z^n] F_N = 0$ for all $n < y$ and
+$[z^y] F_N = 1$.
+
+\emph{Proof of~(2).} By direct algebra from~\eqref{eq:FN-def} and~\eqref{eq:F1-def},
+\begin{equation}
+  \label{eq:step3-bridge}
+  Q B_1 - B_N F_N = B_N F_1 - F_N B_1.
+\end{equation}
+Observe the degree supports of the two sides:
+\begin{itemize}
+  \item Every $n \le y + \lfloor N/2 \rfloor$ with $n \ge n_0$ is represented uniquely by
+        $A_N (B_N + B_1)$, so $F_1 = Q - (1-z)A_N(B_N + B_1)$ has $[z^n] F_1 = 0$ for all
+        $n \le y + \lfloor N/2 \rfloor$. On the other hand, $[z^n] F_N = 0$ for $n < y$
+        and $[z^n] B_1 = 0$ for $n < y$, so $[z^n](F_N B_1) = 0$ for all $n < 2y$,
+        and since $2y > y + \lfloor N/2 \rfloor$, the right-hand side of~\eqref{eq:step3-bridge}
+        vanishes on all degrees $n \le y + \lfloor N/2 \rfloor$.
+  \item Since $\deg E_N \le a_N + b_N$, we have $\deg F_N \le a_N + b_N + 1$, hence
+        $\deg(B_N F_N) \le a_N + 2b_N + 1$. Set $M_0 := \max(a_N + 2b_N + 1,\, y + b_N)$
+        and $K_B := 2(\|P\|_1 + C_{\max})$. Since $b_N \le \lfloor N/2 \rfloor \le N$, we
+        have $B(b_N) = B(\lfloor N/2 \rfloor) = B(N)$, so Proposition~\ref{prop:step2}(3)
+        evaluated at $t = b_N$ and $t = \lfloor N/2 \rfloor$ yields
+        \[
+          \#\bigl(B \cap (M_0,\, y + \lfloor N/2 \rfloor]\bigr)
+          \le B(y + \lfloor N/2 \rfloor) - B(y + b_N) \le K_B.
+        \]
+        For large $N$, $M_0 + (K_B + 1) n_0 \le y + \lfloor N/2 \rfloor$ (since
+        $a_N + 2b_N \le (\frac{4}{3} + 3\varepsilon)N \le \frac{43}{30}N$ and
+        $y + \lfloor N/2 \rfloor \ge \frac{3}{2}N - 1$). Partitioning
+        $(M_0,\, M_0 + (K_B + 1) n_0]$ into $K_B + 1$ disjoint blocks of length $n_0$,
+        the pigeonhole principle produces an integer $T_0 \ge M_0$ with
+        $T_0 + n_0 \le y + \lfloor N/2 \rfloor$ and $B \cap (T_0,\, T_0 + n_0] = \emptyset$.
+        Thus $[z^m] B_1 = 0$ for all $m \in (T_0,\, T_0 + n_0]$. Now for every
+        $m \in (T_0 + n_0,\, y + \lfloor N/2 \rfloor]$, we have $m > a_N + 2b_N + 1$, so
+        \eqref{eq:step3-bridge} gives $[z^m](Q B_1) = 0$; since $Q(0) = 1$ and
+        $\deg Q \le n_0$, strong induction upwards on $m > T_0$ forces $[z^m] B_1 = 0$
+        for every $m > T_0$ (using $[z^m] B_1 = 0$ for $m > y + \lfloor N/2 \rfloor$).
+        Consequently $\deg(Q B_1) \le T_0 + n_0 \le y + \lfloor N/2 \rfloor$.
+\end{itemize}
+Thus the left-hand side of~\eqref{eq:step3-bridge} has support strictly inside
+$[0, y + \lfloor N/2 \rfloor]$ while the right-hand side vanishes on $[0, y + \lfloor N/2 \rfloor]$.
+Hence both sides are identically zero, giving $Q B_1 = B_N F_N$ and $F_N B_1 = B_N F_1$.
+Multiplying $F_N^2$ by $B_N \ne 0$ gives
+$B_N F_N^2 = (B_N F_N) F_N = Q (F_N B_1) = B_N Q F_1$, and cancelling $B_N$ in the
+integral domain $\Z[z]$ yields $F_N^2 = Q F_1$.
+
+\emph{Proof of~(3).} Since $F_N$ vanishes below $y$, $F_N^2 = Q F_1$ vanishes below $2y$;
+because $Q(0) = 1$, strong induction on $n < 2y$ gives $[z^n] F_1 = 0$ for all
+$n < 2y = N' + 1$. Thus $A_N(B_N + B_1)$ already represents every integer in $[n_0, N']$
+with multiplicity $1$. Since $0 \in A \cap B$, no element of $A$ or $B$ outside the
+support of $A_N$ or $B_N + B_1$ can lie in $[n_0, N']$ (it would create a duplicate
+representation when added to $0$), and elements below $n_0$ already lie in $[0, N]$.
+Hence $A_{N'} = A_N$, $B_{N'} = B_N + B_1$, and $F_{N'} = F_1$. Evaluating
+$Q B_1 = B_N F_N$ at $z = 1$ (where $Q(1) = F_N(1) = 1$) gives $B_1(1) = B(N)$, hence
+$B(N') = 2 B(N)$ and $A(N') = A(N)$. Substituting $N' = 2(N + 1 + d) - 1 = 2N + 1 + 2d$
+yields~\eqref{eq:excess-dbl}, and combining with~\eqref{eq:crossing-excess}
+gives~\eqref{eq:cross-dbl}. Finally, $a_{N'} = a_N$ is immediate, while taking degrees
+in $Q B_1 = B_N F_N$ gives $b_{N'} + \deg Q = b_N + \deg F_N$.
+\end{proof}
+
+\begin{corollary}[Ruling out $L \le 0$ and positivity of the growth bound]
+\label{cor:L-ge-one}
+For normalized $(A, B)$ with $\Lambda(A, B) < 8/5$, we have $L(A, B) \ge 1$.
+\end{corollary}
+
+\begin{proof}
+Applying Theorem~\ref{thm:step1}, Proposition~\ref{prop:coarse}, and
+Theorem~\ref{thm:step3} (up to swap) at a sufficiently large minimal-excess level $N$
+with $A(N)B(N) - N = L$, the doubled level $N' = 2y - 1 > N$ satisfies
+$L \le A(N')B(N') - N' = 2L - 1 - 2d$ by~\eqref{eq:excess-dbl}, whence
+$L \ge 2d + 1 \ge 1$. (Alternatively, if $L \le 0$, iterating~\eqref{eq:cross-dbl}
+$k$ times with $2^k - 1 > C / (1 - L)$ would force $\cC(N^{(k)}) \le C + (2^k - 1)(L - 1) < 0$,
+contradicting $\cC \ge 0$.) In particular, $2C + 2L + 1 > 0$.
+\end{proof}
+
+\begin{proposition}[$K$-fold alternating polynomial doubling]
+\label{prop:iter-doubling}
+Let $L = L(A, B) \ge 1$ and $C := L - 1 - P(1) \ge 0$. For every integer $K \ge 0$, there
+exist $\varepsilon_K > 0$ and $N_K$ such that for every $N \ge N_K$ satisfying
+$A(N)B(N) - N = L$, $\cC(N) = C$, $|a_N - \frac{2}{3}N| < \varepsilon_K N$, and
+$|b_N - \frac{1}{3}N| < \varepsilon_K N$, there exists $F_K \in \Z[z]$ such that:
+\begin{enumerate}
+  \item $F_N^{2^K} = Q^{2^K - 1} F_K$;
+  \item $|F_K(e^{i\theta})| \le (2C + 2L + 1)\, 2^K$ for every $\theta \in \R$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+We prove by induction on $k \ge 0$ that for any upper bounds $\Delta_{\max} \ge 1$ and
+$C_{\max} \ge 0$, there exist $\varepsilon_k > 0$ and $N_k$ such that for either ordering
+$(X, Y) \in \{(A, B), (B, A)\}$ and any $N \ge N_k$ with $1 \le X(N)Y(N) - N \le \Delta_{\max}$,
+$\cC(N) \le C_{\max}$, $|\max_N X - \frac{2}{3} N| < \varepsilon_k N$, and
+$|\max_N Y - \frac{1}{3} N| < \varepsilon_k N$, there is a level $N_{\mathrm{end}} \ge N$
+with $F_N^{2^k} = Q^{2^k - 1} F_{N_{\mathrm{end}}}$ and
+$\cC(N_{\mathrm{end}}) \le C_{\max} + (2^k - 1)(\Delta_{\max} - 1)$.
+
+The base case $k = 0$ is trivial ($N_{\mathrm{end}} = N$). For $k \to k + 1$, set
+$\Delta_{\mathrm{next}} := 2\Delta_{\max} - 1 \ge 1$ and
+$C_{\mathrm{next}} := C_{\max} + (\Delta_{\max} - 1)$, and apply Theorem~\ref{thm:step3}
+at level $N$ to pass to $N' = 2y - 1 \in [2N + 1,\, 2N + 1 + 2C_{\max}]$. By
+Theorem~\ref{thm:step3}(3), $1 \le Y(N')X(N') - N' \le \Delta_{\mathrm{next}}$ and
+$\cC(N') \le C_{\mathrm{next}}$. Moreover,
+$\max_{N'} X = \max_N X = \frac{2}{3} N + O(\varepsilon_{\mathrm{cur}} N) = \frac{1}{3} N' + O(\varepsilon_{\mathrm{cur}} N')$,
+while $\max_{N'} Y = \max_N Y + \deg F_N - \deg Q$ with
+$N \le \deg F_N \le N + C_{\max}(X(N) + Y(N)) + n_0 + 1$ gives
+$\max_{N'} Y = \frac{4}{3} N + O(\varepsilon_{\mathrm{cur}} N) + o(N) = \frac{2}{3} N' + O(\varepsilon_{\mathrm{cur}} N')$.
+Thus choosing $\varepsilon_{\mathrm{cur}} \le \varepsilon_{\mathrm{next}}/2$ and $N$
+sufficiently large satisfies the induction hypothesis for the \emph{swapped} pair $(Y, X)$
+at $N'$. Since $F_N(z)$ and $Q(z)$ are symmetric in $(A, B)$, combining
+$F_N^2 = Q F_{N'}$ with $F_{N'}^{2^k} = Q^{2^k - 1} F_{N_{\mathrm{end}}}$ yields
+$F_N^{2^{k+1}} = Q^{2^{k+1} - 1} F_{N_{\mathrm{end}}}$, and
+$C_{\mathrm{next}} + (2^k - 1)(\Delta_{\mathrm{next}} - 1) = C_{\max} + (2^{k+1} - 1)(\Delta_{\max} - 1)$.
+Finally, taking $k = K$, $\Delta_{\max} = L$, $C_{\max} = C$, and $F_K := F_{N_{\mathrm{end}}}$,
+equation~\eqref{eq:FN-E} gives
+\[
+  |F_K(e^{i\theta})| \le 1 + 2\cC(N_{\mathrm{end}})
+  \le 1 + 2\bigl(C + (2^K - 1)(L - 1)\bigr) \le (2C + 2L + 1)\,2^K. \qedhere
+\]
+\end{proof}
+
+% ============================================================================
+\section{Step~4: Pure Polynomial Rigidity via Discrete Parseval--AM-GM}
+\label{sec:step4}
+% ============================================================================
+
+We now prove the purely algebraic-analytic rigidity theorem that collapses $F_N$ to
+$z^y Q$. Our proof requires \emph{no improper integrals} and \emph{no measure theory},
+relying solely on UFD divisibility in $\Z[z]$ and a shifted $M$-th roots of unity
+discrete Parseval inequality.
+
+\begin{lemma}[UFD divisibility in $\Z[z]$]
+\label{lem:ufd-div}
+Let $Q, F, F_K \in \Z[z]$ satisfy $Q(0) = 1$ and $F^m = Q^{m-1} F_K$ for an integer
+$m > \deg Q$. Then $Q \mid F$ in $\Z[z]$.
+\end{lemma}
+
+\begin{proof}
+Since $\mathrm{content}(Q) \mid Q(0) = 1$, $Q$ is primitive in $\Z[z]$. By Gauss's lemma,
+it suffices to show $Q \mid F$ in the UFD $\Q[z]$. If $F = 0$ this is trivial. Otherwise,
+for every irreducible factor $p \in \Q[z]$ of $Q$, let $e := v_p(Q)$ and $f := v_p(F)$.
+Since $\deg p \ge 1$, $e \le \deg Q < m$. Comparing $p$-adic valuations in
+$F^m = Q^{m-1} F_K$ gives $m f \ge (m - 1) e$, whence
+$m(f - e) \ge -e > -m$, forcing $f \ge e$. Thus $Q \mid F$ in $\Q[z]$ and hence in $\Z[z]$.
+\end{proof}
+
+For $\theta \in \R$, define the wrapped angle
+$\wrap(\theta) := \theta - 2\pi \lceil (\theta - \pi)/(2\pi) \rceil \in (-\pi, \pi]$.
+
+\begin{lemma}[Uniform circular distance bound and finite pigeonhole shift]
+\label{lem:circle-pigeon}
+\begin{enumerate}
+  \item For every $\theta \in \R$ and every $\alpha \in \C$,
+        $|e^{i\theta} - \alpha| \ge |\wrap(\theta - \arg\alpha)| / \pi$.
+  \item Given $s \ge 0$ angles $\varphi_1, \dots, \varphi_s \in \R$ and an integer $M \ge 1$,
+        there exists $\theta_0 \in [0, 2\pi/M)$ such that for all $1 \le r \le s$ and all
+        $k \in \Z$,
+        \[
+          \bigl|\wrap(\theta_0 + 2\pi k / M - \varphi_r)\bigr| \ge \frac{\pi}{(s + 1) M}.
+        \]
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For~(1), write $\alpha = \rho e^{i\varphi}$ ($\rho \ge 0$, $\varphi = \arg\alpha$) and
+$u := \wrap(\theta - \varphi) \in (-\pi, \pi]$, so
+$|e^{i\theta} - \alpha|^2 = (\cos u - \rho)^2 + \sin^2 u$. If $|u| \le \pi/2$, then
+$|e^{i\theta} - \alpha| \ge |\sin u| = \sin |u| \ge \frac{2}{\pi}|u| \ge |u|/\pi$. If
+$\pi/2 < |u| \le \pi$, then $\cos u \le 0$ and $\rho \ge 0$, so
+$(\cos u - \rho)^2 + \sin^2 u \ge \cos^2 u + \sin^2 u = 1 \ge |u|/\pi$.
+
+For~(2), set $h := 2\pi/M$ and $\delta := h / (2(s + 1)) = \pi / ((s + 1)M)$, and
+consider the $s + 1$ equally spaced shifts $c_t := t h / (s + 1)$ ($0 \le t \le s$).
+For each $r$, the open ball of radius $\delta$ around $\varphi_r$ in $\R / h\Z$ can
+contain at most one $c_t$ (since distinct $c_{t_1}, c_{t_2}$ are separated by at least
+$h/(s + 1) = 2\delta$ modulo $h$). By pigeonhole, some $c_{t_0}$ avoids all $s$ balls,
+and since $2\pi k / M = k h$ is a multiple of $h$, $\theta_0 := c_{t_0}$ works.
+\end{proof}
+
+\begin{theorem}[Step~4: Pure Polynomial Rigidity]
+\label{thm:step4}
+Let $Q \in \Z[z]$ satisfy $Q(0) = Q(1) = 1$, and let $B > 0$. There exists $K_0 \ge 1$
+(depending only on $Q$ and $B$) such that for every $y \in \Z_{\ge 0}$ and every
+$F, F_K \in \Z[z]$ satisfying:
+\begin{enumerate}
+  \item $[z^n] F = 0$ for all $n < y$ and $[z^y] F = 1$;
+  \item $F^{2^{K_0}} = Q^{2^{K_0} - 1} F_K$;
+  \item $|F_K(e^{i\theta})| \le B \cdot 2^{K_0}$ for all $\theta \in \R$;
+\end{enumerate}
+we must have $F(z) = z^y Q(z)$.
+\end{theorem}
+
+\begin{proof}
+Set $s := \deg Q$. Choose $K_0 \ge 1$ so large that $m := 2^{K_0}$ satisfies
+$m > s$, $m \ge 8s$, and $(B m)^{2/m} \le 6/5$ (possible since $(B m)^{2/m} \to 1$ as
+$m \to \infty$). By Lemma~\ref{lem:ufd-div}, $Q \mid F$ in $\Z[z]$; write $F = Q H$.
+Because $Q(0) = 1$ and $[z^n] F = 0$ for $n < y$, induction on $n < y$ forces
+$[z^n] H = 0$ for $n < y$, so $H = z^y \widetilde{H}$ with $\widetilde{H} \in \Z[z]$ and
+$\widetilde{H}(0) = [z^y] F / Q(0) = 1$. Cancelling $Q^{m-1} \ne 0$ from
+$(z^y Q \widetilde{H})^m = Q^{m-1} F_K$ gives $Q z^{m y} \widetilde{H}^m = F_K$, whence
+\begin{equation}
+  \label{eq:Ht-ptwise}
+  |Q(e^{i\theta})|\, |\widetilde{H}(e^{i\theta})|^m \le B m \qquad (\forall \theta \in \R).
+\end{equation}
+It suffices to prove $\sum_{n=0}^{\deg \widetilde{H}} ([z^n]\widetilde{H})^2 < 2$:
+since $\widetilde{H} \in \Z[z]$ and $\widetilde{H}(0) = 1$, this forces $[z^n]\widetilde{H} = 0$
+for all $n \ge 1$, i.e., $\widetilde{H} = 1$ and $F = z^y Q$.
+
+If $s = 0$, then $Q = 1$, so~\eqref{eq:Ht-ptwise} gives
+$|\widetilde{H}(e^{i\theta})|^2 \le (Bm)^{2/m} \le 6/5 < 2$, and the shifted discrete
+Parseval identity immediately gives $\sum_n ([z^n]\widetilde{H})^2 \le 6/5 < 2$.
+
+Assume now $s \ge 1$, and factor $Q(z) = c \prod_{r=1}^{s} (z - \alpha_r)$ over $\C$,
+where $c \in \Z \setminus \{0\}$ has $|c| \ge 1$. Put $p := 2s / m \in (0, 1/4]$.
+Choose an even integer $M = 2L > \deg \widetilde{H}$ so large that
+$\frac{6}{5} \cdot 2 (s + 1)^p / M^{1 - p} < \frac{2}{5}$, and apply
+Lemma~\ref{lem:circle-pigeon}(2) to the root arguments $\varphi_r := \arg \alpha_r$ to
+obtain a shift $\theta_0$ avoiding all $\varphi_r$ by at least $\pi/((s+1)M)$.
+Set $\theta_k := \theta_0 + 2\pi k / M$ and $z_k := e^{i\theta_k}$ ($0 \le k < M$).
+Since $M > \deg \widetilde{H}$, orthogonality of the $M$-th roots of unity yields the
+exact shifted discrete Parseval identity
+\begin{equation}
+  \label{eq:disc-parseval}
+  \sum_{n=0}^{\deg \widetilde{H}} \bigl([z^n]\widetilde{H}\bigr)^2
+  = \frac{1}{M} \sum_{k=0}^{M-1} \bigl|\widetilde{H}(z_k)\bigr|^2.
+\end{equation}
+At each $z_k$, Lemma~\ref{lem:circle-pigeon}(1) gives
+$|Q(z_k)| \ge \prod_{r=1}^{s} u_{k, r} > 0$, where
+$u_{k, r} := |\wrap(\theta_k - \varphi_r)| / \pi \ge ((s + 1) M)^{-1}$. Raising
+\eqref{eq:Ht-ptwise} to the power $2/m$ and applying the weighted AM-GM inequality
+to the $s$ positive numbers $u_{k, r}^{-p}$ yields
+\[
+  \bigl|\widetilde{H}(z_k)\bigr|^2
+  \le \frac{6}{5} \prod_{r=1}^{s} u_{k, r}^{-2/m}
+  = \frac{6}{5} \prod_{r=1}^{s} \bigl(u_{k, r}^{-p}\bigr)^{1/s}
+  \le \frac{6}{5} \cdot \frac{1}{s} \sum_{r=1}^{s} u_{k, r}^{-p}.
+\]
+Averaging over $0 \le k < M$ and interchanging the finite sums over $k$ and $r$, we bound
+each root's contribution separately. For fixed $r$, the wrapped angles
+$w_k := \wrap(\theta_k - \varphi_r) \in (-\pi, \pi]$ are mutually separated by at least
+$2\pi / M = \pi / L$. Partitioning $\{0, \dots, M - 1\}$ into $\{k : w_k \ge 0\}$ and
+$\{k : w_k < 0\}$, on each half the bucket index $j_k := \lfloor |w_k| / (\pi / L) \rfloor \in \{0, \dots, L\}$
+is injective. Bucket $0$ contributes at most $((s + 1) M)^p$, while bucket $j \ge 1$ has
+$u_{k, r} \ge j / L$ and contributes at most $(j / L)^{-p}$. By the mean value theorem
+applied to $t^{1 - p}$ on $[j, j + 1]$ ($j \ge 1$),
+$(1 - p)(j + 1)^{-p} \le (j + 1)^{1 - p} - j^{1 - p}$, which telescopes to
+$\frac{1}{L}\sum_{j=1}^{L} (j / L)^{-p} \le \frac{1}{1 - p}$. Summing both halves gives
+\[
+  \frac{1}{M} \sum_{k=0}^{M-1} u_{k, r}^{-p}
+  \le \frac{2 ((s + 1) M)^p}{M} + \frac{1}{1 - p}
+  = \frac{2 (s + 1)^p}{M^{1 - p}} + \frac{1}{1 - p}.
+\]
+Since $p \le 1/4$, we have $1/(1 - p) \le 4/3$, and by our choice of $M$,
+\[
+  \sum_{n=0}^{\deg \widetilde{H}} \bigl([z^n]\widetilde{H}\bigr)^2
+  \le \frac{6}{5} \cdot \frac{2 (s + 1)^p}{M^{1 - p}} + \frac{6}{5} \cdot \frac{4}{3}
+  < \frac{2}{5} + \frac{8}{5} = 2.
+\]
+Hence $\widetilde{H} = 1$ and $F(z) = z^y Q(z)$.
+\end{proof}
+
+% ============================================================================
+\section{Step~5: Global Alternating Rigidity and Proof of the Main Theorem}
+\label{sec:step5}
+% ============================================================================
+
+We now combine Steps~1--4 to deduce global uniqueness $r(n) \le 1$, minimal excess
+$L(A', B') = 1$, strict alternating doubling, and the exact modular factorization
+$C_0 \oplus D_0 \equiv \Z/M\Z$.
+
+\begin{proposition}[Local rigidity and strict alternation beyond $N_*$]
+\label{prop:local-rigidity}
+Let $0 \in A \cap B$ be normalized infinite almost perfect additive complements with
+$\Lambda(A, B) < 8/5$. Then $L(A, B) = 1$, $r_{A, B}(n) \le 1$ for every $n \ge 0$, and
+there exists $N_* \ge n_0$ such that for every $N \ge N_*$ with $A(N)B(N) - N = 1$,
+exactly one of the following two regimes holds:
+\begin{itemize}
+  \item \textbf{Type B-double ($b_N \le N/2$):}
+        $A \cap [0, 2N + 1] = A \cap [0, N]$,
+        $B \cap [0, 2N + 1] = (B \cap [0, N]) \cup ((N + 1) + (B \cap [0, N]))$,
+        $A(2N + 1)B(2N + 1) - (2N + 1) = 1$, and $a_{2N+1} \le (2N + 1)/2$
+        (Type A-double at $2N + 1$).
+  \item \textbf{Type A-double ($a_N \le N/2$):}
+        $B \cap [0, 2N + 1] = B \cap [0, N]$,
+        $A \cap [0, 2N + 1] = (A \cap [0, N]) \cup ((N + 1) + (A \cap [0, N]))$,
+        $A(2N + 1)B(2N + 1) - (2N + 1) = 1$, and $b_{2N+1} \le (2N + 1)/2$
+        (Type B-double at $2N + 1$).
+\end{itemize}
+\end{proposition}
+
+\begin{proof}
+By Corollary~\ref{cor:L-ge-one}, $L := L(A, B) \ge 1$ and $B_{\mathrm{bd}} := 2C + 2L + 1 > 0$.
+Apply Theorem~\ref{thm:step4} to $Q(z)$ and $B_{\mathrm{bd}}$ to obtain $K_0 \ge 1$.
+Apply Proposition~\ref{prop:iter-doubling} with $K = K_0$ to both $(A, B)$ and $(B, A)$,
+and apply Theorem~\ref{thm:step1}, Proposition~\ref{prop:coarse}, and
+Theorem~\ref{thm:step3} to both orderings to obtain a unified threshold $N_* \ge n_0$
+(also exceeding the lower-bound threshold for $A(n)B(n) - n \ge L$).
+
+Consider any $N \ge N_*$ with $A(N)B(N) - N = L$. By Proposition~\ref{prop:coarse},
+either $b_N \le N/2$ or $a_N \le N/2$. Assume $b_N \le N/2$ (the other case is
+identical with $A$ and $B$ swapped). By Theorem~\ref{thm:step3},
+Proposition~\ref{prop:iter-doubling}, and Theorem~\ref{thm:step4}, we obtain the exact
+polynomial identity
+\begin{equation}
+  \label{eq:FN-rigid}
+  F_N(z) = z^y Q(z),
+\end{equation}
+where $y = \min_N^+ B = N + 1 + d$. Substituting~\eqref{eq:FN-E} and
+$Q(z) = 1 + (1 - z) P(z)$ into~\eqref{eq:FN-rigid} yields
+\[
+  (1 - z)\bigl(E_N(z) + z^y P(z)\bigr) = z^{N+1} - z^{N+1+d}
+  = (1 - z)\, z^{N+1} \sum_{k=0}^{d-1} z^k.
+\]
+Cancelling $1 - z \ne 0$ in $\Z[z]$ gives
+\begin{equation}
+  \label{eq:EP-ident}
+  E_N(z) + z^y P(z) = z^{N+1} \sum_{k=0}^{d-1} z^k.
+\end{equation}
+Evaluating~\eqref{eq:EP-ident} at $z = 1$ and applying~\eqref{eq:crossing-excess} gives
+$d = E_N(1) + P(1) = \cC(N) + \sum_{k=0}^{n_0 - 1}(r(k) - 1) = L - 1$.
+On the other hand, at $N' = 2y - 1 \ge N_*$,~\eqref{eq:excess-dbl} gives
+$L \le A(N')B(N') - N' = 2L - 1 - 2d$, so $2d \le L - 1 = d$. Since $d \ge 0$, this
+forces $d = 0$, $L = 1$, $y = N + 1$, and $N' = 2N + 1$.
+
+Setting $d = 0$ in~\eqref{eq:EP-ident} gives $E_N(z) = -z^{N+1} P(z)$. For every
+$0 \le k < n_0$, comparing $[z^{N+1+k}]$ yields
+$0 \le [z^{N+1+k}] E_N = -[z^k] P = 1 - r_{A, B}(k)$, so $r_{A, B}(k) \le 1$; combined
+with $r_{A, B}(n) = 1$ for $n \ge n_0$, this proves $r_{A, B}(n) \le 1$ for all $n \ge 0$.
+
+Next, substituting~\eqref{eq:FN-rigid} with $y = N + 1$ into $Q B_1 = B_N F_N$ and
+cancelling $Q \ne 0$ in $\Z[z]$ gives $B_1(z) = z^{N+1} B_N(z)$. Combined with
+Theorem~\ref{thm:step3}(3), we have $A \cap [0, 2N + 1] = A \cap [0, N]$ and
+$B \cap [0, 2N + 1] = (B \cap [0, N]) \cup ((N + 1) + (B \cap [0, N]))$ (noting that
+every $b \in B \cap [0, N]$ satisfies $b \le b_N \le N/2$, so $N + 1 + b \le N + 1 + \lfloor N/2 \rfloor$).
+Moreover,~\eqref{eq:excess-dbl} gives $A(2N+1)B(2N+1) - (2N+1) = 1$, and
+$a_{2N+1} = a_N < (\frac{2}{3} + \frac{1}{30}) N < N \le (2N + 1)/2$, establishing strict
+alternation to Type~A-double at $2N + 1$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}, Corollary~\ref{cor:gap}, and Corollary~\ref{cor:iff}]
+Let $(A, B)$ be infinite almost perfect additive complements with $\Lambda(A, B) < 8/5$.
+By Lemma~\ref{lem:shift} (Step~0), the shifted pair $A' = A - a_0$, $B' = B - b_0$
+satisfies $0 \in A' \cap B'$, is almost perfect, and has $\Lambda(A', B') = \Lambda(A, B) < 8/5$.
+
+Applying Proposition~\ref{prop:local-rigidity} to $(A', B')$ immediately yields
+$L(A', B') = 1$ and $r_{A', B'}(n) \le 1$ for all $n \ge 0$, whence $r_{A, B}(n) \le 1$
+for all $n \ge 0$ by Lemma~\ref{lem:shift}(2), proving Theorem~\ref{thm:main}(1).
+
+Choose any minimal-excess level $N_0 \ge N_*$ with $A'(N_0)B'(N_0) - N_0 = 1$. Up to
+swapping $A$ and $B$ (hence $A'$ and $B'$), assume $N_0$ is Type~B-double
+($\max_{N_0} B' \le N_0 / 2$). Set
+\[
+  M := N_0 + 1 \ge 1, \qquad
+  C_0 := A' \cap [0, M), \qquad
+  D_0 := B' \cap [0, M).
+\]
+For each $r \ge 0$, set $N_r := 4^r M - 1$ and $N'_r := 2 \cdot 4^r M - 1 = 2 N_r + 1$,
+so $N_{r+1} = 2 N'_r + 1$. We verify by induction on $r \ge 0$ that:
+\begin{enumerate}
+  \item $N_r \ge N_*$, $A'(N_r) B'(N_r) - N_r = 1$, and $\max_{N_r} B' \le N_r / 2$;
+  \item $A' \cap [0, N_r] = C_0 + 2M \cdot (\Ebin \cap [0, 4^r))$;
+  \item $B' \cap [0, N_r] = D_0 + M \cdot (\Ebin \cap [0, 4^r))$.
+\end{enumerate}
+The base case $r = 0$ holds because $N_0 = M - 1$ and $\Ebin \cap [0, 1) = \{0\}$.
+For the induction step $r \to r + 1$:
+\begin{itemize}
+  \item Applying Type~B-double rigidity at $N_r$ advances to $N'_r = 2 N_r + 1$, where
+        $A' \cap [0, N'_r] = A' \cap [0, N_r]$ and
+        $B' \cap [0, N'_r] = (B' \cap [0, N_r]) \cup (4^r M + (B' \cap [0, N_r])) = D_0 + M \cdot (\Ebin \cap [0, 4^{r+1}))$,
+        since $\Ebin \cap [0, 4^{r+1}) = (\Ebin \cap [0, 4^r)) \cup (4^r + (\Ebin \cap [0, 4^r)))$
+        and every element of $D_0 + M \cdot (\Ebin \cap [0, 4^{r+1}))$ is $< M + M(2\cdot 4^r - 1) = N'_r + 1$.
+        Furthermore, $N'_r$ has excess $1$ and is Type~A-double.
+  \item Applying Type~A-double rigidity at $N'_r$ advances to $N_{r+1} = 2 N'_r + 1$, where
+        $B' \cap [0, N_{r+1}] = B' \cap [0, N'_r] = D_0 + M \cdot (\Ebin \cap [0, 4^{r+1}))$ and
+        $A' \cap [0, N_{r+1}] = (A' \cap [0, N'_r]) \cup (2 \cdot 4^r M + (A' \cap [0, N'_r])) = C_0 + 2M \cdot (\Ebin \cap [0, 4^{r+1}))$.
+        Furthermore, $N_{r+1}$ has excess $1$ and returns to Type~B-double.
+\end{itemize}
+Taking the union over all $r \ge 0$ gives $A' = C_0 + 2M \cdot \Ebin$ and
+$B' = D_0 + M \cdot \Ebin$, and shifting back gives $A = a_0 + C_0 + 2M \cdot \Ebin$
+and $B = b_0 + D_0 + M \cdot \Ebin$.
+
+It remains to verify $C_0 \oplus D_0 \equiv \Z/M\Z$. Clearly $0 \in C_0 \cap D_0 \subseteq [0, M)$,
+and $|C_0|\,|D_0| = A'(N_0)B'(N_0) = N_0 + 1 = M$. Suppose $c_1, c_2 \in C_0$ and
+$d_1, d_2 \in D_0$ satisfy $c_1 + d_1 \equiv c_2 + d_2 \pmod{M}$. Since
+$0 \le c_i + d_i < 2M$, there are three possibilities:
+\begin{itemize}
+  \item $c_1 + d_1 = c_2 + d_2$: then $r_{A', B'}(c_1 + d_1) \le 1$ forces $c_1 = c_2$
+        and $d_1 = d_2$.
+  \item $c_1 + d_1 + M = c_2 + d_2$: since $1 \in \Ebin$, we have $d_1 + M \in B'$,
+        so $(c_1, d_1 + M)$ and $(c_2, d_2)$ are both representations of $c_2 + d_2$ in
+        $A' + B'$; hence $r_{A', B'}(c_2 + d_2) \le 1$ forces $d_1 + M = d_2$,
+        contradicting $d_2 < M$.
+  \item $c_1 + d_1 = c_2 + d_2 + M$: symmetrically forces $d_2 + M = d_1$, contradicting
+        $d_1 < M$.
+\end{itemize}
+Thus $C_0 \oplus D_0 \equiv \Z/M\Z$, completing the proof of Theorem~\ref{thm:main}(2).
+Theorem~\ref{thm:main}(3) ($\Lambda(A, B) = 3/2$) then follows immediately from
+Proposition~\ref{prop:converse}(3).
+
+Finally, Corollary~\ref{cor:gap} follows directly from Theorem~\ref{thm:main}(3) and
+Lemma~\ref{lem:basic}(3) ($\Lambda \le 2$), while Corollary~\ref{cor:iff} combines
+Theorem~\ref{thm:main} with Proposition~\ref{prop:converse}.
+\end{proof}
+
+% ============================================================================
+\section{Formal Verification in Lean~4 and Numerical Checks}
+\label{sec:formal}
+% ============================================================================
+
+The entire proof of Theorem~\ref{thm:main}, Corollary~\ref{cor:gap}, and
+Corollary~\ref{cor:iff} has been formalized in Lean~4 (\texttt{v4.36.0}) with Mathlib
+(\texttt{v4.36.0}) as the library \texttt{AdditiveComplementsGap}, publicly available at
+\href{https://github.com/abdulrahimiqbal/additive-complements-gap}{\texttt{https://github.com/abdulrahimiqbal/additive-complements-gap}}.
+The formalization is organized into six modular files mirroring the mathematical
+architecture of Sections~\ref{sec:prelim}--\ref{sec:step5}, summarized in
+Table~\ref{tab:modules}.
+
+\begin{table}[ht]
+\centering
+\small
+\caption{Modular Lean~4 formalization architecture (\texttt{AdditiveComplementsGap}).}
+\label{tab:modules}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}ll>{\raggedright\arraybackslash}p{8.4cm}@{}}
+\toprule
+\textbf{Module} & \textbf{Paper} & \textbf{Key Formalized Theorems} \\
+\midrule
+\texttt{Basic.lean} & \S\ref{sec:prelim} &
+  \texttt{count\_mul\_eq\_sum\_rep\_add\_crossing}, \texttt{eventual\_unique\_rep},
+  \texttt{exists\_minExcess\_spec}, \texttt{upperRatio\_le\_two},
+  \texttt{shift\_isAlmostPerfect}, \texttt{shift\_upperRatio\_eq},
+  \texttt{upperRatio\_ebin\_eq\_three\_halves}, \texttt{modBinary\_properties} \\
+\texttt{ZhangGap.lean} & \S\ref{sec:step1} &
+  \texttt{zhang\_gap\_propagation}, \texttt{zhang\_relations},
+  \texttt{sum\_maxBelow\_bounds}, \texttt{coarse\_endpoint\_bounds} \\
+\texttt{BinaryLimit.lean} & \S\ref{sec:step1} &
+  \texttt{helly\_diagonal\_extraction}, \texttt{fejer\_uniqueness},
+  \texttt{binary\_splitting\_step}, \texttt{binary\_endpoint\_eq\_one\_third},
+  \texttt{exact\_endpoint\_asymptotics} \\
+\texttt{PolynomialDoubling.lean} & \S\ref{sec:step2}--\ref{sec:step3} &
+  \texttt{diff\_exceptional\_bound}, \texttt{F\_poly\_eq\_X\_pow\_sub},
+  \texttt{step2\_gap\_and\_y\_bound}, \texttt{step3\_polynomial\_doubling},
+  \texttt{minExcess\_ge\_one\_of\_doubling}, \texttt{iterated\_polynomial\_doubling} \\
+\texttt{DiscreteParseval.lean} & \S\ref{sec:step4} &
+  \texttt{discrete\_parseval\_shifted}, \texttt{pure\_polynomial\_rigidity} \\
+\texttt{GlobalRigidity.lean} & \S\ref{sec:step5} &
+  \texttt{rigidity\_at\_large\_level}, \texttt{global\_structural\_rigidity\_normalized},
+  \texttt{main\_theorem}, \texttt{spectral\_gap\_theorem},
+  \texttt{characterization\_iff} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Axiom audit and independent numerical verification}
+
+Continuous integration (\texttt{.github/workflows/build.yml}) builds the entire library
+from scratch against cached Mathlib~\texttt{v4.36.0} and runs
+\texttt{lake env lean CheckAxioms.lean}, which invokes \texttt{\#print axioms} on all
+30 headline theorems listed in Table~\ref{tab:modules}. The audit verifies that every
+single theorem depends exclusively on the standard Lean~4 foundational axioms
+\texttt{[propext, Classical.choice, Quot.sound]}, with zero \texttt{sorryAx}, zero
+\texttt{Lean.ofReduceBool} (\texttt{native\_decide}), and zero custom axioms.
+
+In addition, an independent Python verification suite (\texttt{scripts/verify\_examples.py},
+executed in CI) numerically tests:
+\begin{enumerate}
+  \item modular binary lifts for $M \in \{1, 4, 8, 12, 16, 25\}$ (including non-perfect
+        wrap-around factorizations and the absorbed factorization $C_0 = \{0, 6, 8, 14\}$,
+        $D_0 = \{0, 3, 4, 7\}$ mod $16$), confirming $r_{A, B}(n) \le 1$, $L(A', B') = 1$, and empirical convergence
+        of $\sup A(x)B(x)/x \to 3/2$;
+  \item the shifted discrete Parseval--AM-GM bound $< 2$ in Theorem~\ref{thm:step4} even
+        for cyclotomic polynomials with double roots on the unit circle;
+  \item the Step~1 trigonometric barrier $P(x) \ge 0$ on $[-3/8, 3/8]$ and the mixed-radix
+        thresholds $3/2$, $8/5$, and $18/11$.
+\end{enumerate}
+
+\begin{thebibliography}{99}
+
+\bibitem{BFS2024}
+B.~B\'ar\'any, J.-H.~Fang, and C.~S\'andor,
+\emph{Lagrange-like spectrum of perfect additive complements},
+Acta Arith.\ \textbf{212} (2024), 269--287.
+
+\bibitem{CF2011}
+Y.-G.~Chen and J.-H.~Fang,
+\emph{On additive complements. II},
+Proc.\ Amer.\ Math.\ Soc.\ \textbf{139} (2011), no.~3, 881--883.
+
+\bibitem{CF2013}
+Y.-G.~Chen and J.-H.~Fang,
+\emph{On finite additive complements},
+Discrete Math.\ \textbf{313} (2013), no.~5, 595--598.
+
+\bibitem{CF2014}
+Y.-G.~Chen and J.-H.~Fang,
+\emph{On additive complements. III},
+J.\ Number Theory \textbf{141} (2014), 83--91.
+
+\bibitem{CF2020}
+Y.-G.~Chen and J.-H.~Fang,
+\emph{On additive complements. IV},
+J.\ Combin.\ Theory Ser.\ A \textbf{171} (2020), 105176, 21~pp.
+
+\bibitem{Danzer64}
+L.~Danzer,
+\emph{\"Uber eine Frage von G.~Hanani aus der additiven Zahlentheorie},
+J.\ Reine Angew.\ Math.\ \textbf{214/215} (1964), 392--394.
+
+\bibitem{Erdos57}
+P.~Erd\H{o}s,
+\emph{Some unsolved problems},
+Michigan Math.\ J.\ \textbf{4} (1957), 291--300.
+
+\bibitem{EG1980}
+P.~Erd\H{o}s and R.~L.~Graham,
+\emph{Old and New Problems and Results in Combinatorial Number Theory},
+Monographies de L'Enseignement Math\'ematique, vol.~28,
+Universit\'e de Gen\`eve, Geneva, 1980.
+
+\bibitem{FC2010}
+J.-H.~Fang and Y.-G.~Chen,
+\emph{On additive complements},
+Proc.\ Amer.\ Math.\ Soc.\ \textbf{138} (2010), no.~6, 1923--1927.
+
+\bibitem{FS2025}
+J.-H.~Fang and C.~S\'andor,
+\emph{On sets with sum and difference structure},
+Int.\ J.\ Number Theory \textbf{21} (2025), no.~9, 2185--2193.
+
+\bibitem{GL2014}
+J.-P.~Gabardo and C.-K.~Lai,
+\emph{Spectral measures associated with the factorization of the Lebesgue measure on a set via convolution},
+J.\ Fourier Anal.\ Appl.\ \textbf{20} (2014), no.~3, 453--475.
+
+\bibitem{Ma2022}
+F.-Y.~Ma,
+\emph{A note on additive complements},
+preprint (2022), \href{https://arxiv.org/abs/2205.04128}{\texttt{arXiv:2205.04128}}.
+
+\bibitem{Narkiewicz59}
+W.~Narkiewicz,
+\emph{Remarks on a conjecture of Hanani in additive number theory},
+Colloq.\ Math.\ \textbf{7} (1959/60), 161--165.
+
+\bibitem{Ruzsa17}
+I.~Z.~Ruzsa,
+\emph{Exact additive complements},
+Q.\ J.\ Math.\ \textbf{68} (2017), no.~1, 227--235.
+
+\bibitem{SS1994}
+A.~S\'ark\"ozy and E.~Szemer\'edi,
+\emph{On a problem in additive number theory},
+Acta Math.\ Hungar.\ \textbf{64} (1994), no.~3, 237--245.
+
+\bibitem{VLTLean}
+W.~van Doorn,
+\emph{ChatGPT-s-note-on-Erdos785},
+GitHub repository (2026), \url{https://github.com/Woett/ChatGPT-s-note-on-Erdos785}.
+
+\bibitem{VLT2026}
+W.~van Doorn, B.~Liu, and Q.~Tang,
+\emph{On almost perfect additive complements},
+preprint (October 2026), \href{https://arxiv.org/abs/2610.35027}{\texttt{arXiv:2610.35027}}.
+
+\bibitem{YZ2026}
+Q.-H.~Yang and L.~Zhao,
+\emph{On additive complements in natural numbers},
+preprint (September 2026), \href{https://arxiv.org/abs/2609.13900}{\texttt{arXiv:2609.13900}}.
+
+\bibitem{Zhang2026}
+Z.~Zhang,
+\emph{A sharp bound for additive complements},
+preprint (October 2026), \href{https://arxiv.org/abs/2610.29963}{\texttt{arXiv:2610.29963}}.
+
+\end{thebibliography}
+
+\end{document}
