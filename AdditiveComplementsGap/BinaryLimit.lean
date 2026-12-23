@@ -2164,7 +2164,7 @@ private lemma binary_centered_symm {F G : StieltjesFunction ℝ} {r_ν : ℝ}
         have hc : (revM Ft.measure) (Set.Iic x)ᶜ = 0 :=
           measure_mono_null (fun t ht => lt_of_le_of_lt hx (not_le.mp ht)) hrev_Ioi
         have hpart : (revM Ft.measure) (Set.Iic x) = 1 := by
-          have := measure_add_measure_compl (μ := revM Ft.measure) measurableSet_Iic
+          have := measure_add_measure_compl (μ := revM Ft.measure) (s := Set.Iic x) measurableSet_Iic
           rw [hc, add_zero, htot] at this; exact this
         rw [hpart]; simp
       have hcdf_eq := stieltjes_eq_of_fourier_int_eq (by dsimp [a]; linarith : 0 < a) (by dsimp [a]; linarith : a < 1 / 2)
@@ -2250,7 +2250,7 @@ private lemma binary_centered_symm {F G : StieltjesFunction ℝ} {r_ν : ℝ}
       have hc : (revM Gt.measure) (Set.Iic x)ᶜ = 0 :=
         measure_mono_null (fun t ht => lt_of_le_of_lt hx (not_le.mp ht)) hrev_Ioi
       have hpart : (revM Gt.measure) (Set.Iic x) = 1 := by
-        have := measure_add_measure_compl (μ := revM Gt.measure) measurableSet_Iic
+        have := measure_add_measure_compl (μ := revM Gt.measure) (s := Set.Iic x) measurableSet_Iic
         rw [hc, add_zero, htot] at this; exact this
       rw [hpart]; simp
     have hcdf_eq := stieltjes_eq_of_fourier_int_eq (by dsimp [b]; linarith : 0 < b) (by dsimp [b]; linarith : b < 1 / 2)
@@ -4167,7 +4167,12 @@ private lemma empirical_fourier_conv_limit {X Y : Set ℕ} {L : ℤ} {n₀ N_κ 
             ∫ y in (0 : ℝ)..(1 : ℝ),
               Complex.exp (-(2 * Real.pi * Complex.I * (ξ : ℂ) * (y : ℂ))) * (empiricalCDF X (Mseq (ψ n)) y : ℂ) := fun n => by
       have hM1 : 1 ≤ Mseq (ψ n) := by have := hM_ge (ψ n); omega
-      exact (empiricalCDF_fourier_sum (N := Mseq (ψ n)) h0X hM1 ξ).symm
+      have hs := (empiricalCDF_fourier_sum (N := Mseq (ψ n)) h0X hM1 ξ).symm
+      rw [← hs]
+      congr 1
+      refine Finset.sum_congr rfl fun a _ => ?_
+      dsimp only [e]
+      rw [Complex.ofReal_div]
     simp_rw [hrew]
     simp only [Complex.ofReal_one, one_mul, mul_one]
     refine tendsto_const_nhds.add (tendsto_const_nhds.mul ?_)
@@ -4202,7 +4207,12 @@ private lemma empirical_fourier_conv_limit {X Y : Set ℕ} {L : ℤ} {n₀ N_κ 
             ∫ y in (0 : ℝ)..(1 : ℝ),
               Complex.exp (-(2 * Real.pi * Complex.I * (ξ : ℂ) * (y : ℂ))) * (empiricalCDF Y (Mseq (ψ n)) y : ℂ) := fun n => by
       have hM1 : 1 ≤ Mseq (ψ n) := by have := hM_ge (ψ n); omega
-      exact (empiricalCDF_fourier_sum (N := Mseq (ψ n)) h0Y hM1 ξ).symm
+      have hs := (empiricalCDF_fourier_sum (N := Mseq (ψ n)) h0Y hM1 ξ).symm
+      rw [← hs]
+      congr 1
+      refine Finset.sum_congr rfl fun b _ => ?_
+      dsimp only [e]
+      rw [Complex.ofReal_div]
     simp_rw [hrew]
     simp only [Complex.ofReal_one, one_mul, mul_one]
     refine tendsto_const_nhds.add (tendsto_const_nhds.mul ?_)
