@@ -2267,16 +2267,6 @@ theorem binary_splitting_step {F G : StieltjesFunction} {r_ν κ : ℝ}
                 _ = 2 := by norm_num
             nlinarith [abs_nonneg (Real.cos (2 * Real.pi * x) + 1 / Real.sqrt 2),
                        abs_nonneg (Real.cos (2 * Real.pi * x) - 1 / Real.sqrt 2)])
-      have h1 : ∫ x in Set.Ioc (1 / 4 : ℝ) a, P x ∂Ft.measure ≤ ∫ x, P x ∂Ft.measure := by
-        have hμ_eq : Ft.measure.restrict (Set.Icc (-a) a) = Ft.measure :=
-          Measure.restrict_eq_self_of_ae_mem (by rw [ae_iff]; simpa using hFt_comp)
-        rw [← hμ_eq]
-        exact setIntegral_mono_set hP_int.integrableOn
-          (Eventually.of_forall fun x => by
-            -- Actually need ae nonneg on Icc (-a) a!
-            -- Wait: let's use `ae_restrict_of_forall_mem` directly!
-            exact le_refl _)
-          (Eventually.of_forall fun x hx => ⟨by linarith [hx.1], hx.2⟩)
       -- Cleanly bound ∫ P ≥ ∫_{Ioc (1/4) a} P via `setIntegral_mono_set` on `Icc (-a) a`!
       have h1' : ∫ x in Set.Ioc (1 / 4 : ℝ) a, P x ∂Ft.measure ≤ ∫ x, P x ∂Ft.measure := by
         have hμ_eq : Ft.measure.restrict (Set.Icc (-a) a) = Ft.measure :=

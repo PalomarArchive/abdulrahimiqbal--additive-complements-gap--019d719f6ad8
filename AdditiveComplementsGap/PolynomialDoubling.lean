@@ -80,11 +80,11 @@ theorem diff_exceptional_bound {A B : Set ℕ} {n₀ N : ℕ}
   have hsum_R : ∑ r ∈ Finset.range N, R r = count A N * count B N := by
     rw [← hSA_card, ← hSB_card, ← Finset.card_product]
     symm
-    exact Finset.card_eq_sum_card_fiberwise (fun p _ => Finset.mem_range.mpr (Nat.mod_lt _ hN_pos))
+    exact Finset.card_eq_sum_card_fiberwise (fun p _ => by simp [Nat.mod_lt _ hN_pos])
   have hsum_D : ∑ r ∈ Finset.range N, D r = count A N * count B N := by
     rw [← hSA_card, ← hSB_card, ← Finset.card_product]
     symm
-    exact Finset.card_eq_sum_card_fiberwise (fun p _ => Finset.mem_range.mpr (Nat.mod_lt _ hN_pos))
+    exact Finset.card_eq_sum_card_fiberwise (fun p _ => by simp [Nat.mod_lt _ hN_pos])
   -- 2. Second moments (additive energy): ∑ R(r)^2 = ∑ D(r)^2
   have hsum_sq : ∑ r ∈ Finset.range N, R r * R r = ∑ r ∈ Finset.range N, D r * D r := by
     have hR2 : ∑ r ∈ Finset.range N, R r * R r =
@@ -93,7 +93,7 @@ theorem diff_exceptional_bound {A B : Set ℕ} {n₀ N : ℕ}
       have hfib := Finset.card_eq_sum_card_fiberwise
         (s := ((SA ×ˢ SB) ×ˢ (SA ×ˢ SB)).filter (fun q => (q.1.1 + q.1.2) % N = (q.2.1 + q.2.2) % N))
         (t := Finset.range N) (f := fun q => (q.1.1 + q.1.2) % N)
-        (fun q _ => Finset.mem_range.mpr (Nat.mod_lt _ hN_pos))
+        (fun q _ => by simp [Nat.mod_lt _ hN_pos])
       rw [hfib]
       refine Finset.sum_congr rfl fun r _ => ?_
       dsimp [R]
@@ -108,7 +108,7 @@ theorem diff_exceptional_bound {A B : Set ℕ} {n₀ N : ℕ}
         (s := ((SA ×ˢ SB) ×ˢ (SA ×ˢ SB)).filter
           (fun q => (q.1.2 + N - q.1.1) % N = (q.2.2 + N - q.2.1) % N))
         (t := Finset.range N) (f := fun q => (q.1.2 + N - q.1.1) % N)
-        (fun q _ => Finset.mem_range.mpr (Nat.mod_lt _ hN_pos))
+        (fun q _ => by simp [Nat.mod_lt _ hN_pos])
       rw [hfib]
       refine Finset.sum_congr rfl fun r _ => ?_
       dsimp [D]
@@ -232,7 +232,7 @@ theorem diff_exceptional_bound {A B : Set ℕ} {n₀ N : ℕ}
           (s := (SA ×ˢ SB).filter (fun p => N < p.1 + p.2))
           (t := Finset.Ico 1 N) (f := fun p => p.1 + p.2 - N)
           (fun p hp => by
-            simp only [Finset.mem_filter, Finset.mem_product, SA, SB, Finset.mem_range, Finset.mem_Ico] at hp ⊢
+            simp only [Finset.mem_coe, Finset.mem_filter, Finset.mem_product, SA, SB, Finset.mem_range, Finset.mem_Ico] at hp ⊢
             omega)
         rw [hfib]
         apply Finset.sum_le_sum fun r hr_mem => ?_
@@ -298,7 +298,7 @@ theorem diff_exceptional_bound {A B : Set ℕ} {n₀ N : ℕ}
   have hzero_eq : ((Finset.range N).filter (fun r => ∀ a ∈ SA, ∀ b ∈ SB, (b + N - a) % N ≠ r)).card =
       ((Finset.range N).filter (fun r => D r = 0)).card := by
     congr 1; ext r
-    simp only [Finset.mem_filter, D, Finset.card_eq_zero, Finset.eq_empty_iff_forall_not_mem,
+    simp only [Finset.mem_filter, D, Finset.card_eq_zero, Finset.eq_empty_iff_forall_notMem,
       Finset.mem_product, Prod.forall]
     tauto
   rw [hzero_eq]
@@ -1262,7 +1262,7 @@ theorem step3_polynomial_doubling {A B : Set ℕ} (h : IsAlmostPerfect A B)
         ((Finset.range (N + 1)).filter (· ∈ B))).filter (fun p => p.1 + p.2 = y)) = ∅ by
       rw [hemp]; simp
     ext ⟨a, b⟩
-    simp only [Finset.mem_filter, Finset.mem_product, Finset.mem_range, Finset.not_mem_empty, iff_false]
+    simp only [Finset.mem_filter, Finset.mem_product, Finset.mem_range, Finset.notMem_empty, iff_false]
     rintro ⟨⟨⟨_, ha⟩, ⟨hbN, hb⟩⟩, hab⟩
     have huniq := (rep_le_one_iff A B y).mp (le_of_eq (hr y (by omega)))
     have := huniq a ha b hb 0 h0A y hy_mem hab (zero_add y)

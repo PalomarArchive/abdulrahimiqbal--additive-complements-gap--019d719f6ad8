@@ -264,7 +264,7 @@ theorem count_mul_eq_sum_rep_add_crossing (A B : Set ℕ) (N : ℕ) :
       ∑ n ∈ Finset.range (N + 1),
         (((SA ×ˢ SB).filter (fun p => p.1 + p.2 ≤ N)).filter (fun p => p.1 + p.2 = n)).card :=
     Finset.card_eq_sum_card_fiberwise fun p hp => by
-      simp only [Finset.mem_filter, Finset.mem_range] at hp ⊢
+      simp only [Finset.mem_coe, Finset.mem_filter, Finset.mem_range] at hp ⊢
       omega
   rw [hfiber]
   refine Finset.sum_congr rfl fun n hn => ?_
@@ -291,7 +291,7 @@ lemma count_mul_le_sum_rep (A B : Set ℕ) (u v : ℕ) :
   have hfiber : (SA ×ˢ SB).card =
       ∑ n ∈ Finset.range (u + v + 1), ((SA ×ˢ SB).filter (fun p => p.1 + p.2 = n)).card :=
     Finset.card_eq_sum_card_fiberwise fun p hp => by
-      simp only [Finset.mem_product, Finset.mem_filter, Finset.mem_range, SA, SB] at hp ⊢
+      simp only [Finset.mem_coe, Finset.mem_product, Finset.mem_filter, Finset.mem_range, SA, SB] at hp ⊢
       omega
   rw [hfiber]
   refine Finset.sum_le_sum fun n _ => ?_
@@ -732,7 +732,8 @@ theorem shift_upperRatio_eq {A B : Set ℕ} (h : IsAlmostPerfect A B) :
         have := (div_le_iff₀ hε).mp (by linarith : 2 * (κ + 1) * (m : ℝ) / ε ≤ x)
         linarith
       nlinarith
-    push_cast at hmul ⊢
+    have hmul' : ((count A (⌊x⌋₊ + a₀) * count B (⌊x⌋₊ + b₀) : ℕ) : ℝ) ≤ κ * ((⌊x⌋₊ : ℝ) + (m : ℝ)) := by
+      simpa [Nat.cast_add] using hmul
     nlinarith
   · -- Λ(A, B) ≤ Λ(A', B')
     unfold upperRatio
@@ -887,7 +888,7 @@ lemma binToFour_surj_Ebin {e : ℕ} (he : e ∈ Ebin) : ∃ v : ℕ, binToFour v
   induction e using Nat.strong_induction_on with
   | ind e ih =>
     rcases eq_or_ne e 0 with rfl | hne
-    · exact ⟨0, rfl⟩
+    · exact ⟨0, by simp [binToFour]⟩
     · rw [Ebin_rec_iff] at he
       obtain ⟨v', hv'⟩ := ih (e / 4) (Nat.div_lt_self (Nat.pos_of_ne_zero hne) (by omega)) he.2
       refine ⟨2 * v' + e % 4, ?_⟩
@@ -931,56 +932,36 @@ lemma sq_le_three_mul_binToFour (v : ℕ) : v ^ 2 ≤ 3 * binToFour v := by
   | ind v ih =>
     rcases eq_or_ne v 0 with rfl | hne
     · simp [binToFour]
-    · rw [binToFour_eq]
-      have hlt : v / 2 < v := Nat.div_lt_self (Nat.pos_of_ne_zero hne) (by omega)
-      have hih := ih (v / 2) hlt
-      rcases Nat.mod_two_eq_zero_or_one v with h0 | h1
-      · have hv : v = 2 * (v / 2) := by omega
-        rw [hv, h0]; nlinarith
-      · have hv : v = 2 * (v / 2) + 1 := by omega
-        rw [hv, h1]
-        -- Need (2q + 1)^2 = 4q^2 + 4q + 1 ≤ 12 a_q + 3, i.e., 4q^2 + 4q ≤ 12 a_q + 2
-        -- Wait: since q ≤ q^2 for all q ∈ ℕ, wait: 4q^2 + 4q could exceed 4(3a_q)+2 if q^2 = 3a_q!
-        -- Wait: test q = 2 (v=5): 5^2 = 25, binToFour 5 = 17, 3*17 = 51!
-        -- Actually check q = 1 (v=3): 3^2 = 9, binToFour 3 = 5, 3*5 = 15!
-        -- Let's prove the STRONGER induction invariant `v^2 + v ≤ 3 * binToFour v`? No: v=1 gives 2 ≤ 3!
-        -- Test v=2: 6 ≤ 12; v=3: 12 ≤ 15; v=4: 20 ≤ 48! Wait: check (2q+1)^2 + (2q+1) = 4q^2 + 6q + 2 vs 12 a_q + 3:
-        -- Wait: for q=1, 4+6+2 = 12 ≤ 15; if q^2 + q ≤ 3 a_q then 4q^2 + 4q ≤ 12 a_q, still +2q!
-        -- Exact induction from TOP bit (as in Zhang Section 6!):
-        -- If 2^k ≤ v < 2^(k+1), write v = 2^k + u with u < 2^k:
-        -- binToFour v = 4^k + binToFour u, and v^2 = 4^k + 2*2^k*u + u^2 ≤ 4^k + 2*(4^k) + 3*binToFour u? Wait:
-        -- 2*2^k*u ≤ 2*4^k - 2*2^k ≤ 2*4^k, so 4^k + 2*2^k*u + u^2 ≤ 3*4^k + 3*binToFour u = 3*binToFour v!!
-        clear hih hlt hv h1
-        have hpos : 0 < v := Nat.pos_of_ne_zero hne
-        let k := Nat.log 2 v
-        have hk1 : 2 ^ k ≤ v := Nat.pow_log_le_self 2 hne
-        have hk2 : v < 2 ^ (k + 1) := Nat.lt_pow_succ_log_self (by omega) v
-        let u := v - 2 ^ k
-        have hu : u < 2 ^ k := by rw [pow_succ] at hk2; omega
-        have huv : v = 2 ^ k + u := by omega
-        have hbtf : binToFour v = 4 ^ k + binToFour u := by
-          clear ih
-          induction k generalizing v u with
-          | zero =>
-            have hv1 : v = 1 := by omega
-            have hu0 : u = 0 := by omega
-            subst hv1; subst hu0; simp [binToFour]
-          | succ k ihk =>
-            rw [binToFour_eq v, binToFour_eq u]
-            have hq : v / 2 = 2 ^ k + u / 2 := by rw [pow_succ] at huv hu ⊢; omega
-            have hr : v % 2 = u % 2 := by rw [pow_succ] at huv hu ⊢; omega
-            have hu' : u / 2 < 2 ^ k := by rw [pow_succ] at hu; omega
-            have hrec := ihk (v / 2) (u / 2) (by omega) (by rw [pow_succ]; omega) hu' hq
-            rw [hrec, hr, pow_succ']
-            ring
-        have hih_u : u ^ 2 ≤ 3 * binToFour u := ih u (by omega)
-        have h24 : (2 ^ k) ^ 2 = 4 ^ k := by
-          rw [← pow_mul, mul_comm, pow_mul]; norm_num
-        rw [huv, hbtf]
-        have hcross : 2 * 2 ^ k * u ≤ 2 * 4 ^ k := by
-          have : 2 ^ k * u ≤ 2 ^ k * 2 ^ k := Nat.mul_le_mul_left _ (le_of_lt hu)
-          nlinarith
+    · have hpos : 0 < v := Nat.pos_of_ne_zero hne
+      let k := Nat.log 2 v
+      have hk1 : 2 ^ k ≤ v := Nat.pow_log_le_self 2 hne
+      have hk2 : v < 2 ^ (k + 1) := Nat.lt_pow_succ_log_self (by omega) v
+      let u := v - 2 ^ k
+      have hu : u < 2 ^ k := by rw [pow_succ] at hk2; omega
+      have huv : v = 2 ^ k + u := by omega
+      have hbtf : binToFour v = 4 ^ k + binToFour u := by
+        clear ih
+        induction k generalizing v u with
+        | zero =>
+          have hv1 : v = 1 := by omega
+          have hu0 : u = 0 := by omega
+          subst hv1; subst hu0; simp [binToFour]
+        | succ k ihk =>
+          rw [binToFour_eq v, binToFour_eq u]
+          have hq : v / 2 = 2 ^ k + u / 2 := by rw [pow_succ] at huv hu ⊢; omega
+          have hr : v % 2 = u % 2 := by rw [pow_succ] at huv hu ⊢; omega
+          have hu' : u / 2 < 2 ^ k := by rw [pow_succ] at hu; omega
+          have hrec := ihk (v / 2) (u / 2) (by omega) (by rw [pow_succ]; omega) hu' hq
+          rw [hrec, hr, pow_succ']
+          ring
+      have hih_u : u ^ 2 ≤ 3 * binToFour u := ih u (by omega)
+      have h24 : (2 ^ k) ^ 2 = 4 ^ k := by
+        rw [← pow_mul, mul_comm, pow_mul]; norm_num
+      rw [huv, hbtf]
+      have hcross : 2 * 2 ^ k * u ≤ 2 * 4 ^ k := by
+        have : 2 ^ k * u ≤ 2 ^ k * 2 ^ k := Nat.mul_le_mul_left _ (le_of_lt hu)
         nlinarith
+      nlinarith
 
 lemma count_Ebin_binToFour (v : ℕ) : count Ebin (binToFour v) = v + 1 := by
   classical
@@ -2062,7 +2043,7 @@ theorem modBinary_properties {a₀ b₀ M : ℕ} {C₀ D₀ : Finset ℕ}
           have : 1 ≤ M * max 1 N₁ := Nat.mul_pos (by omega) (by omega)
           exact_mod_cast this
         linarith
-      have hfl_ge : M * max 1 N₁ ≤ ⌊x⌋₊ := Nat.le_floor hx
+      have hfl_ge : M * max 1 N₁ ≤ ⌊x⌋₊ := Nat.le_floor (by simpa [Nat.cast_mul] using hx)
       have hq_ge : max 1 N₁ ≤ ⌊x⌋₊ / M := (Nat.le_div_iff_mul_le (by omega)).mpr (by linarith)
       have hq_N₁ : N₁ ≤ ⌊x⌋₊ / M := le_trans (le_max_right _ _) hq_ge
       have hmul : count A' ⌊x⌋₊ * count B' ⌊x⌋₊ ≤
@@ -2171,7 +2152,7 @@ theorem modBinary_properties {a₀ b₀ M : ℕ} {C₀ D₀ : Finset ℕ}
             have : K < 4 ^ k := by omega
             exact_mod_cast this
           have h1 : 2 / ε < (4 ^ k : ℝ) := lt_trans hK hk_r
-          exact (div_lt_iff₀ hε).mp h1
+          linarith [(div_lt_iff₀ hε).mp h1]
         have hM_pos : (0 : ℝ) < (M : ℝ) := by exact_mod_cast (by omega : 0 < M)
         nlinarith
       linarith
@@ -2210,12 +2191,12 @@ theorem modBinary_properties {a₀ b₀ M : ℕ} {C₀ D₀ : Finset ℕ}
     · intro hfin
       have hsub : A' ⊆ (· - a₀) '' A := by
         rintro x ⟨c, hc, e, he, rfl⟩
-        exact ⟨a₀ + c + 2 * M * e, ⟨c, hc, e, he, rfl⟩, by omega⟩
+        exact ⟨a₀ + c + 2 * M * e, ⟨c, hc, e, he, rfl⟩, by dsimp; omega⟩
       exact hAP'.A_inf ((hfin.image (· - a₀)).subset hsub)
     · intro hfin
       have hsub : B' ⊆ (· - b₀) '' B := by
         rintro x ⟨d, hd, e, he, rfl⟩
-        exact ⟨b₀ + d + M * e, ⟨d, hd, e, he, rfl⟩, by omega⟩
+        exact ⟨b₀ + d + M * e, ⟨d, hd, e, he, rfl⟩, by dsimp; omega⟩
       exact hAP'.B_inf ((hfin.image (· - b₀)).subset hsub)
     · have heq : rep A B n = rep A' B' (n - (a₀ + b₀)) := by
         rw [← hshiftA, ← hshiftB, rep_shiftSet A B a₀ b₀ _ ha₀_le hb₀_le]

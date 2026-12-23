@@ -50,10 +50,12 @@ noncomputable section
 /-! ### Part 1: Primitivity and UFD Divisibility `Q ∣ F` in `ℤ[X]` -/
 
 lemma primitive_of_coeff_zero_eq_one {Q : ℤ[X]} (hQ0 : Q.coeff 0 = 1) : Q.IsPrimitive := by
-  rw [Polynomial.isPrimitive_iff_content_eq_one]
-  have hdvd : Q.content ∣ Q.coeff 0 := Polynomial.content_dvd_coeff 0
-  rw [hQ0] at hdvd
-  exact Int.eq_one_of_dvd_one (Polynomial.content_nonneg Q) hdvd
+  rw [Polynomial.isPrimitive_iff_isUnit_of_C_dvd]
+  intro r hr
+  rcases hr with ⟨P, hP⟩
+  have h0 := congrArg (fun p : ℤ[X] => p.coeff 0) hP
+  rw [hQ0, Polynomial.coeff_C_mul] at h0
+  exact isUnit_of_mul_eq_one r (P.coeff 0) h0.symm
 
 lemma dvd_of_pow_eq_pow_mul {Q F FK : ℤ[X]} (hQ0 : Q.coeff 0 = 1)
     {m : ℕ} (hm : Q.natDegree < m) (heq : F ^ m = Q ^ (m - 1) * FK) :
@@ -62,24 +64,24 @@ lemma dvd_of_pow_eq_pow_mul {Q F FK : ℤ[X]} (hQ0 : Q.coeff 0 = 1)
   have hQne : Q ≠ 0 := by intro h; rw [h] at hQ0; simp at hQ0
   -- Transfer to ℚ[X] via Gauss's lemma
   rw [hprim.dvd_iff_fraction_map_dvd_fraction_map ℚ]
-  set Qq : ℚ[X] := Q.map (Int.castRingHom ℚ)
-  set Fq : ℚ[X] := F.map (Int.castRingHom ℚ)
-  set FKq : ℚ[X] := FK.map (Int.castRingHom ℚ)
+  set Qq : ℚ[X] := Q.map (algebraMap ℤ ℚ)
+  set Fq : ℚ[X] := F.map (algebraMap ℤ ℚ)
+  set FKq : ℚ[X] := FK.map (algebraMap ℤ ℚ)
   have hQq_ne : Qq ≠ 0 := by
     intro h
     have := congrArg (fun p : ℚ[X] => p.coeff 0) h
     simp [Qq, hQ0] at this
   have heq_q : Fq ^ m = Qq ^ (m - 1) * FKq := by
-    have := congrArg (Polynomial.map (Int.castRingHom ℚ)) heq
+    have := congrArg (Polynomial.map (algebraMap ℤ ℚ)) heq
     simpa [Qq, Fq, FKq, Polynomial.map_pow, Polynomial.map_mul] using this
   have hdeg_q : Qq.natDegree < m := by
-    have hle : Qq.natDegree ≤ Q.natDegree := Polynomial.natDegree_map_le _ _
+    have hle : Qq.natDegree ≤ Q.natDegree := Polynomial.natDegree_map_le
     omega
   -- If Fq = 0, trivially Qq ∣ 0
   by_cases hFq0 : Fq = 0
   · rw [hFq0]; exact dvd_zero Qq
   -- In the UFD ℚ[X], check multiplicity of every irreducible factor p of Qq
-  rw [← UniqueFactorizationMonoid.dvd_iff_normalizedFactors_le_normalizedFactors hQq_ne hFq0]
+  rw [UniqueFactorizationMonoid.dvd_iff_normalizedFactors_le_normalizedFactors hQq_ne hFq0]
   rw [Multiset.le_iff_count]
   intro p
   by_cases hp : p ∈ UniqueFactorizationMonoid.normalizedFactors Qq
@@ -130,7 +132,7 @@ lemma dvd_of_pow_eq_pow_mul {Q F FK : ℤ[X]} (hQ0 : Q.coeff 0 = 1)
         m * Multiset.count p (UniqueFactorizationMonoid.normalizedFactors Fq) := by omega
     -- Since count(p, Qq) < m, (m - 1) * e ≤ m * f forces e ≤ f!
     nlinarith
-  · rw [Multiset.count_eq_zero_of_not_mem hp]
+  · rw [Multiset.count_eq_zero.mpr hp]
     exact Nat.zero_le _
 
 /-! ### Part 2: Shifted `M`-th Roots of Unity Discrete Parseval -/
@@ -173,7 +175,7 @@ lemma sum_roots_unity_eq_zero {M d : ℕ} (hd0 : 0 < d) (hdM : d < M) :
     have hMne : (M : ℂ) ≠ 0 := by exact_mod_cast (by omega : M ≠ 0)
     have hexp : (M : ℂ) * (Complex.I * (2 * Real.pi * (d : ℝ) / (M : ℝ))) =
         (d : ℤ) * (2 * Real.pi * Complex.I) := by
-      push_cast; field_simp; ring
+      push_cast; field_simp
     rw [hexp, Complex.exp_int_mul_two_pi_mul_I]
   have hgeom := mul_geom_sum ω M
   rw [hωM, sub_self] at hgeom
@@ -185,10 +187,10 @@ For any `H : ℤ[X]`, `M > H.natDegree`, and `θ₀ : ℝ`:
 theorem discrete_parseval_shifted (H : ℤ[X]) {M : ℕ} (hM : H.natDegree < M) (θ₀ : ℝ) :
     ∑ n ∈ Finset.range (H.natDegree + 1), ((H.coeff n : ℝ) ^ 2) =
       (1 / (M : ℝ)) * ∑ k ∈ Finset.range M,
-        ‖Polynomial.aeval (Complex.exp (Complex.I * (θ₀ + 2 * Real.pi * (k : ℝ) / (M : ℝ)))) H‖ ^ 2 := by
+        ‖Polynomial.aeval (Complex.exp (Complex.I * ((θ₀ + 2 * Real.pi * (k : ℝ) / (M : ℝ) : ℝ) : ℂ))) H‖ ^ 2 := by
   have hMpos : (0 : ℝ) < (M : ℝ) := by exact_mod_cast (by omega : 0 < M)
   -- Express RHS as real part of complex double sum
-  let z : ℕ → ℂ := fun k => Complex.exp (Complex.I * (θ₀ + 2 * Real.pi * (k : ℝ) / (M : ℝ)))
+  let z : ℕ → ℂ := fun k => Complex.exp (Complex.I * ((θ₀ + 2 * Real.pi * (k : ℝ) / (M : ℝ) : ℝ) : ℂ))
   have hz_eval : ∀ k, Polynomial.aeval (z k) H =
       ∑ n ∈ Finset.range (H.natDegree + 1), (H.coeff n : ℂ) * (z k) ^ n := by
     intro k
@@ -196,18 +198,19 @@ theorem discrete_parseval_shifted (H : ℤ[X]) {M : ℕ} (hM : H.natDegree < M) 
     refine Finset.sum_congr rfl fun n _ => ?_
     simp [Algebra.smul_def]
   have hz_conj : ∀ k (n : ℕ), starRingEnd ℂ ((z k) ^ n) =
-      Complex.exp (-(Complex.I * ((n : ℝ) * (θ₀ + 2 * Real.pi * (k : ℝ) / (M : ℝ))))) := by
+      Complex.exp (-(Complex.I * ((n : ℂ) * ((θ₀ + 2 * Real.pi * (k : ℝ) / (M : ℝ) : ℝ) : ℂ)))) := by
     intro k n
-    rw [map_pow, show z k = Complex.exp (Complex.I * (θ₀ + 2 * Real.pi * (k : ℝ) / (M : ℝ))) from rfl,
-        ← Complex.exp_conj, ← Complex.exp_nat_mul]
+    rw [map_pow]
+    dsimp only [z]
+    rw [← Complex.exp_conj, ← Complex.exp_nat_mul]
     congr 1
-    simp [Complex.conj_ofReal]
+    simp only [map_mul, Complex.conj_I, Complex.conj_ofReal]
     ring
   have hnorm_sq : ∀ k, ((‖Polynomial.aeval (z k) H‖ ^ 2 : ℝ) : ℂ) =
       ∑ n₁ ∈ Finset.range (H.natDegree + 1), ∑ n₂ ∈ Finset.range (H.natDegree + 1),
         (H.coeff n₁ : ℂ) * (H.coeff n₂ : ℂ) * ((z k) ^ n₁ * starRingEnd ℂ ((z k) ^ n₂)) := by
     intro k
-    rw [← Complex.mul_conj', hz_eval k, map_sum, Finset.sum_mul]
+    rw [Complex.ofReal_pow, ← Complex.mul_conj', hz_eval k, map_sum, Finset.sum_mul]
     refine Finset.sum_congr rfl fun n₁ _ => ?_
     rw [Finset.mul_sum]
     refine Finset.sum_congr rfl fun n₂ _ => ?_
@@ -236,8 +239,8 @@ theorem discrete_parseval_shifted (H : ℤ[X]) {M : ℕ} (hM : H.natDegree < M) 
       have hdiag : ∀ k, (z k) ^ n₁ * starRingEnd ℂ ((z k) ^ n₁) = 1 := by
         intro k
         rw [hz_conj k n₁, show (z k) ^ n₁ =
-            Complex.exp (Complex.I * ((n₁ : ℝ) * (θ₀ + 2 * Real.pi * (k : ℝ) / (M : ℝ)))) by
-          dsimp [z]; rw [← Complex.exp_nat_mul]; congr 1; ring]
+            Complex.exp (Complex.I * ((n₁ : ℂ) * ((θ₀ + 2 * Real.pi * (k : ℝ) / (M : ℝ) : ℝ) : ℂ))) by
+          dsimp only [z]; rw [← Complex.exp_nat_mul]; congr 1; ring]
         rw [← Complex.exp_add, add_neg_cancel, Complex.exp_zero]
       simp_rw [hdiag, Finset.sum_const, Finset.card_range, nsmul_eq_mul, mul_one]
       ring
@@ -247,37 +250,43 @@ theorem discrete_parseval_shifted (H : ℤ[X]) {M : ℕ} (hM : H.natDegree < M) 
       suffices horth : ∑ k ∈ Finset.range M, ((z k) ^ n₁ * starRingEnd ℂ ((z k) ^ n₂)) = 0 by
         rw [horth, mul_zero]
       have hprod : ∀ k, (z k) ^ n₁ * starRingEnd ℂ ((z k) ^ n₂) =
-          Complex.exp (Complex.I * (((n₁ : ℝ) - (n₂ : ℝ)) * θ₀)) *
-          Complex.exp (Complex.I * (2 * Real.pi * (k : ℝ) * ((n₁ : ℝ) - (n₂ : ℝ)) / (M : ℝ))) := by
+          Complex.exp (Complex.I * (((n₁ : ℂ) - (n₂ : ℂ)) * (θ₀ : ℂ))) *
+          Complex.exp (Complex.I * (2 * (Real.pi : ℂ) * (k : ℂ) * ((n₁ : ℂ) - (n₂ : ℂ)) / (M : ℂ))) := by
         intro k
         rw [hz_conj k n₂, show (z k) ^ n₁ =
-            Complex.exp (Complex.I * ((n₁ : ℝ) * (θ₀ + 2 * Real.pi * (k : ℝ) / (M : ℝ)))) by
-          dsimp [z]; rw [← Complex.exp_nat_mul]; congr 1; ring]
+            Complex.exp (Complex.I * ((n₁ : ℂ) * ((θ₀ + 2 * Real.pi * (k : ℝ) / (M : ℝ) : ℝ) : ℂ))) by
+          dsimp only [z]; rw [← Complex.exp_nat_mul]; congr 1; ring]
         rw [← Complex.exp_add, ← Complex.exp_add]
-        congr 1; ring
+        congr 1; push_cast; ring
       simp_rw [hprod, ← Finset.mul_sum]
       rcases lt_or_gt_of_ne hne with hlt | hgt
       · -- n₂ < n₁: d = n₁ - n₂ > 0
         have hd : 0 < n₁ - n₂ ∧ n₁ - n₂ < M := ⟨by omega, by omega⟩
-        have hcast : ((n₁ : ℝ) - (n₂ : ℝ)) = ((n₁ - n₂ : ℕ) : ℝ) := by
+        have hcast : ((n₁ : ℂ) - (n₂ : ℂ)) = ((n₁ - n₂ : ℕ) : ℂ) := by
           rw [Nat.cast_sub (le_of_lt hlt)]
-        simp_rw [hcast]
-        rw [sum_roots_unity_eq_zero hd.1 hd.2, mul_zero]
+        have hsum0 : ∑ k ∈ Finset.range M,
+            Complex.exp (Complex.I * (2 * (Real.pi : ℂ) * (k : ℂ) * ((n₁ : ℂ) - (n₂ : ℂ)) / (M : ℂ))) = 0 := by
+          simp_rw [hcast]
+          simpa only [Complex.ofReal_natCast] using sum_roots_unity_eq_zero hd.1 hd.2
+        rw [hsum0, mul_zero]
       · -- n₁ < n₂: take complex conjugate of d = n₂ - n₁ > 0
         have hd : 0 < n₂ - n₁ ∧ n₂ - n₁ < M := ⟨by omega, by omega⟩
-        have hcast : ((n₁ : ℝ) - (n₂ : ℝ)) = -(((n₂ - n₁ : ℕ) : ℝ)) := by
+        have hcast : ((n₁ : ℂ) - (n₂ : ℂ)) = -(((n₂ - n₁ : ℕ) : ℂ)) := by
           rw [Nat.cast_sub (le_of_lt hgt)]; ring
         have hconj_sum : ∑ k ∈ Finset.range M,
-            Complex.exp (Complex.I * (2 * Real.pi * (k : ℝ) * ((n₁ : ℝ) - (n₂ : ℝ)) / (M : ℝ))) =
+            Complex.exp (Complex.I * (2 * (Real.pi : ℂ) * (k : ℂ) * ((n₁ : ℂ) - (n₂ : ℂ)) / (M : ℂ))) =
             starRingEnd ℂ (∑ k ∈ Finset.range M,
-              Complex.exp (Complex.I * (2 * Real.pi * (k : ℝ) * ((n₂ - n₁ : ℕ) : ℝ) / (M : ℝ)))) := by
+              Complex.exp (Complex.I * (2 * (Real.pi : ℂ) * (k : ℂ) * ((n₂ - n₁ : ℕ) : ℂ) / (M : ℂ)))) := by
           rw [map_sum]
           refine Finset.sum_congr rfl fun k _ => ?_
           rw [← Complex.exp_conj, hcast]
           congr 1
-          simp [Complex.conj_ofReal]
+          simp only [map_mul, map_div₀, map_ofNat, Complex.conj_I, Complex.conj_ofReal, map_natCast]
           ring
-        rw [hconj_sum, sum_roots_unity_eq_zero hd.1 hd.2, map_zero, mul_zero]
+        have hsum0 : ∑ k ∈ Finset.range M,
+            Complex.exp (Complex.I * (2 * (Real.pi : ℂ) * (k : ℂ) * ((n₂ - n₁ : ℕ) : ℂ) / (M : ℂ))) = 0 := by
+          simpa only [Complex.ofReal_natCast] using sum_roots_unity_eq_zero hd.1 hd.2
+        rw [hconj_sum, hsum0, map_zero, mul_zero]
     · intro hn; exact absurd hn₁ hn
   -- Take real parts of hsum_C and divide by M
   have hre := congrArg Complex.re hsum_C
@@ -315,10 +324,9 @@ lemma wrapPi_mem_Ioc (x : ℝ) : -Real.pi < wrapPi x ∧ wrapPi x ≤ Real.pi :=
 lemma exp_wrapPi_eq (x : ℝ) :
     Complex.exp (Complex.I * wrapPi x) = Complex.exp (Complex.I * x) := by
   unfold wrapPi
-  have h : Complex.I * (x - 2 * Real.pi * (⌈(x - Real.pi) / (2 * Real.pi)⌉ : ℤ)) =
-      Complex.I * x + (-(⌈(x - Real.pi) / (2 * Real.pi)⌉ : ℤ)) * (2 * Real.pi * Complex.I) := by
+  have h : Complex.I * ((x - 2 * Real.pi * (⌈(x - Real.pi) / (2 * Real.pi)⌉ : ℝ) : ℝ) : ℂ) =
+      Complex.I * (x : ℂ) + ((-(⌈(x - Real.pi) / (2 * Real.pi)⌉ : ℤ)) : ℂ) * (2 * (Real.pi : ℂ) * Complex.I) := by
     push_cast; ring
-  rw [show (⌈(x - Real.pi) / (2 * Real.pi)⌉ : ℝ) = ((⌈(x - Real.pi) / (2 * Real.pi)⌉ : ℤ) : ℝ) from rfl]
   rw [h, Complex.exp_add, Complex.exp_int_mul_two_pi_mul_I, mul_one]
 
 /-- Uniform lower bound `‖e^{iθ} - α‖ ≥ |wrapPi(θ - arg α)| / π` for ALL `θ ∈ ℝ`, `α ∈ ℂ`. -/
@@ -333,11 +341,11 @@ lemma norm_exp_sub_ge_circular_dist (θ : ℝ) (α : ℂ) :
     simpa [ρ, φ, mul_comm] using this.symm
   have hnorm_eq' : ‖Complex.exp (Complex.I * θ) - α‖ = ‖Complex.exp (Complex.I * u) - (ρ : ℂ)‖ := by
     rw [hα]
-    have hfac : Complex.exp (Complex.I * θ) - (ρ : ℂ) * Complex.exp (Complex.I * φ) =
-        Complex.exp (φ * Complex.I) * (Complex.exp (Complex.I * (θ - φ)) - (ρ : ℂ)) := by
+    have hfac : Complex.exp (Complex.I * (θ : ℂ)) - (ρ : ℂ) * Complex.exp (Complex.I * (φ : ℂ)) =
+        Complex.exp ((φ : ℂ) * Complex.I) * (Complex.exp (Complex.I * ((θ - φ : ℝ) : ℂ)) - (ρ : ℂ)) := by
       rw [mul_sub, ← Complex.exp_add]; congr 1
       · congr 1; push_cast; ring
-      · congr 1; ring
+      · rw [mul_comm (ρ : ℂ)]; congr 1; congr 1; ring
     rw [hfac, norm_mul, Complex.norm_exp_ofReal_mul_I, one_mul, ← exp_wrapPi_eq (θ - φ)]
   rw [hnorm_eq']
   have hsq : ‖Complex.exp (Complex.I * u) - (ρ : ℂ)‖ ^ 2 =
@@ -361,8 +369,9 @@ lemma norm_exp_sub_ge_circular_dist (θ : ℝ) (α : ℂ) :
     have hsin_abs : Real.sin |u| = |Real.sin u| := by
       rcases le_or_gt 0 u with h0 | h0
       · rw [abs_of_nonneg h0, abs_of_nonneg (Real.sin_nonneg_of_nonneg_of_le_pi h0 (by linarith [hu.2]))]
-      · rw [abs_of_neg h0, Real.sin_neg, abs_neg,
-            abs_of_nonneg (Real.sin_nonneg_of_nonneg_of_le_pi (by linarith) (by linarith [hu.1]))]
+      · have hsn : 0 ≤ Real.sin (-u) := Real.sin_nonneg_of_nonneg_of_le_pi (by linarith) (by linarith [hu.1])
+        rw [Real.sin_neg] at hsn
+        rw [abs_of_neg h0, Real.sin_neg, abs_of_nonpos (by linarith)]
     have h1 : |u| / Real.pi ≤ |Real.sin u| := by
       rw [← hsin_abs]
       have : |u| / Real.pi ≤ (2 / Real.pi) * |u| := by
@@ -457,7 +466,7 @@ lemma exists_good_shift {s : ℕ} (φ : Fin s → ℝ) {M : ℕ} (hM : 1 ≤ M) 
   have hstep_pos : 0 < step := by dsimp [step]; positivity
   let δ : ℝ := step / (2 * ((s + 1 : ℕ) : ℝ))
   have hδ_eq : δ = Real.pi / (((s + 1 : ℕ) : ℝ) * (M : ℝ)) := by
-    dsimp [δ, step]; field_simp; ring
+    dsimp [δ, step]; field_simp
   have hδ_pos : 0 < δ := by rw [hδ_eq]; positivity
   -- Candidate points c_t = t * (step / (s + 1)) for t ∈ Fin (s + 1)
   let cand : Fin (s + 1) → ℝ := fun t => (t.1 : ℝ) * (step / ((s + 1 : ℕ) : ℝ))
@@ -486,7 +495,7 @@ lemma exists_good_shift {s : ℕ} (φ : Fin s → ℝ) {M : ℕ} (hM : 1 ≤ M) 
     have hq_ne : q ≠ 0 := by
       intro hq0
       have hdvd : ((s + 1 : ℕ) : ℤ) ∣ ((t₁.1 : ℤ) - (t₂.1 : ℤ)) :=
-        ⟨m₁ - m₂, by dsimp [q] at hq0; omega⟩
+        ⟨m₁ - m₂, by dsimp [q] at hq0; push_cast at hq0 ⊢; linarith⟩
       have habs : |((t₁.1 : ℤ) - (t₂.1 : ℤ))| < ((s + 1 : ℕ) : ℤ) := by
         have h1 := t₁.2; have h2 := t₂.2; rw [abs_lt]; omega
       have hzero : (t₁.1 : ℤ) - (t₂.1 : ℤ) = 0 := by
@@ -506,7 +515,7 @@ lemma exists_good_shift {s : ℕ} (φ : Fin s → ℝ) {M : ℕ} (hM : 1 ≤ M) 
       exact_mod_cast this
     have hval : (cand t₁ - cand t₂) - step * ((m₁ - m₂ : ℤ) : ℝ) =
         (step / ((s + 1 : ℕ) : ℝ)) * (q : ℝ) := by
-      dsimp [cand, q]; push_cast; field_simp; ring
+      dsimp [cand, q]; push_cast; field_simp
     rw [hval, abs_mul, abs_of_pos (by positivity : 0 < step / ((s + 1 : ℕ) : ℝ))] at hdiff
     have h2δ : 2 * δ = step / ((s + 1 : ℕ) : ℝ) := by dsimp [δ]; ring
     rw [h2δ] at hdiff
@@ -519,7 +528,7 @@ lemma exists_good_shift {s : ℕ} (φ : Fin s → ℝ) {M : ℕ} (hM : 1 ≤ M) 
     -- Cleanly handle s = 0 vs s ≥ 1!
     rcases Nat.eq_zero_or_pos s with rfl | hs_pos
     · have hbe : bad = ∅ := by
-        ext t; simp only [bad, Finset.mem_filter, Finset.mem_univ, true_and, Finset.not_mem_empty, iff_false]
+        ext t; simp only [bad, Finset.mem_filter, Finset.mem_univ, true_and, Finset.notMem_empty, iff_false]
         rintro ⟨r, _⟩; exact Fin.elim0 r
       simp [hbe]
     · let g : Fin (s + 1) → Fin s := fun t =>
@@ -571,8 +580,8 @@ lemma exists_good_shift {s : ℕ} (φ : Fin s → ℝ) {M : ℕ} (hM : 1 ≤ M) 
     have hm₀_hi : (cand t₀ - φ r) - step * (m₀ : ℝ) ≤ step / 2 := by
       have := (div_le_iff₀ hstep_pos).mp h1
       nlinarith
-    rcases eq_or_ne m_w m₀ with rfl | hne_m
-    · exact le_refl _
+    rcases eq_or_ne m_w m₀ with h_eq | hne_m
+    · rw [h_eq]
     · have hge1 : (1 : ℝ) ≤ |(m₀ - m_w : ℤ)| := by
         have : (1 : ℤ) ≤ |m₀ - m_w| := Int.one_le_abs (sub_ne_zero.mpr (Ne.symm hne_m))
         exact_mod_cast this
@@ -653,7 +662,7 @@ lemma single_root_discrete_avg_bound {s L : ℕ} (hL : 1 ≤ L) {p : ℝ} (hp0 :
   -- Helper: for any subset T ⊆ range M where all u k have the same sign (so |u k₁ - u k₂| = ||u k₁| - |u k₂||),
   -- sorting / bucketing by j = ⌊|u k| / (2π/M)⌋ is INJECTIVE on T into {0, ..., L}!
   have hside_bound : ∀ T : Finset ℕ, T ⊆ Finset.range M →
-      (∀ k₁ ∈ T, ∀ k₂ ∈ T, k₁ ≠ k₂ → 2 * Real.pi / (M : ℝ) ≤ ||u k₁| - |u k₂||) →
+      (∀ k₁ ∈ T, ∀ k₂ ∈ T, k₁ ≠ k₂ → 2 * Real.pi / (M : ℝ) ≤ |(|u k₁| - |u k₂|)|) →
       ∑ k ∈ T, (|u k| / Real.pi) ^ (-p) ≤
         ((((s + 1 : ℕ) : ℝ) * (M : ℝ)) ^ p) + ∑ j ∈ Finset.range L, (((j + 1 : ℝ) / (L : ℝ)) ^ (-p)) := by
     intro T hT hsep
@@ -661,20 +670,20 @@ lemma single_root_discrete_avg_bound {s L : ℕ} (hL : 1 ≤ L) {p : ℝ} (hp0 :
     have hbkt_inj : Set.InjOn bkt (T : Set ℕ) := by
       intro k₁ h₁ k₂ h₂ heq
       by_contra hne
-      have h1 := Nat.floor_le (div_nonneg (abs_nonneg _) (by positivity : (0 : ℝ) ≤ 2 * Real.pi / (M : ℝ)))
+      have h1 := Nat.floor_le (div_nonneg (abs_nonneg (u k₁)) (by positivity : (0 : ℝ) ≤ 2 * Real.pi / (M : ℝ)))
       have h2 := Nat.lt_floor_add_one (|u k₁| / (2 * Real.pi / (M : ℝ)))
-      have h3 := Nat.floor_le (div_nonneg (abs_nonneg _) (by positivity : (0 : ℝ) ≤ 2 * Real.pi / (M : ℝ)))
+      have h3 := Nat.floor_le (div_nonneg (abs_nonneg (u k₂)) (by positivity : (0 : ℝ) ≤ 2 * Real.pi / (M : ℝ)))
       have h4 := Nat.lt_floor_add_one (|u k₂| / (2 * Real.pi / (M : ℝ)))
       have hstep : 0 < 2 * Real.pi / (M : ℝ) := by positivity
-      have hlt : ||u k₁| / (2 * Real.pi / (M : ℝ)) - |u k₂| / (2 * Real.pi / (M : ℝ))| < 1 := by
+      have hlt : |(|u k₁| / (2 * Real.pi / (M : ℝ)) - |u k₂| / (2 * Real.pi / (M : ℝ)))| < 1 := by
         dsimp [bkt] at heq
         rw [abs_lt]; constructor <;> linarith
-      have hmul : ||u k₁| - |u k₂|| < 2 * Real.pi / (M : ℝ) := by
+      have hmul : |(|u k₁| - |u k₂|)| < 2 * Real.pi / (M : ℝ) := by
         have hrew : |u k₁| / (2 * Real.pi / (M : ℝ)) - |u k₂| / (2 * Real.pi / (M : ℝ)) =
             (|u k₁| - |u k₂|) / (2 * Real.pi / (M : ℝ)) := (sub_div _ _ _).symm
         rw [hrew, abs_div, abs_of_pos hstep, div_lt_one hstep] at hlt
         exact hlt
-      exact absurd (hsep k₁ h₁ k₂ h₂ hne) (not_le.mpr hmul)
+      exact absurd (hsep k₁ (Finset.mem_coe.mp h₁) k₂ (Finset.mem_coe.mp h₂) hne) (not_le.mpr hmul)
     have hbkt_le : ∀ k ∈ T, bkt k ≤ L := by
       intro k _
       have hu_le : |u k| ≤ Real.pi := abs_le.mpr ⟨le_of_lt (wrapPi_mem_Ioc _).1, (wrapPi_mem_Ioc _).2⟩
@@ -788,10 +797,10 @@ lemma exists_pow_two_bound {B : ℝ} (hB : 0 < B) (s : ℕ) :
   -- Actually (B * m)^(2/m) ≤ 6/5 ↔ (B * m)^2 ≤ (6/5)^m!
   -- Since (6/5)^m ≥ m^3 / 1000 for large m (from binomial theorem (1 + 1/5)^m ≥ C(m, 3)/125),
   -- pick m = 2^K large enough!
-  obtain ⟨M₀, hM₀⟩ := exists_nat_gt (max (max (1000 * B ^ 2 + 100) (8 * s + 10)) 20)
+  obtain ⟨M₀, hM₀⟩ := exists_nat_gt (max (max (1000 * B ^ 2 + 100) (8 * (s : ℝ) + 10)) 20)
   let K₀ := max 1 M₀
   have hm_ge : M₀ ≤ 2 ^ K₀ := le_trans (le_max_right 1 M₀) (le_of_lt (Nat.lt_pow_self (by omega : 1 < 2)))
-  have hm_gt : max (max (1000 * B ^ 2 + 100) (8 * s + 10)) 20 < (2 ^ K₀ : ℝ) :=
+  have hm_gt : max (max (1000 * B ^ 2 + 100) (8 * (s : ℝ) + 10)) 20 < ((2 ^ K₀ : ℕ) : ℝ) :=
     lt_of_lt_of_le hM₀ (by exact_mod_cast hm_ge)
   set m : ℕ := 2 ^ K₀
   have hm_20 : 20 ≤ m := by
@@ -908,6 +917,7 @@ theorem pure_polynomial_rigidity (Q : ℤ[X]) (hQ0 : Q.coeff 0 = 1) (hQ1 : Q.eva
   have hHt0 : Ht.coeff 0 = 1 := by
     have hFy := hF_y
     rw [hFH, hHt, show Q * (Polynomial.X ^ y * Ht) = Polynomial.X ^ y * (Q * Ht) by ring,
+        show (Polynomial.X ^ y * (Q * Ht)).coeff y = (Polynomial.X ^ y * (Q * Ht)).coeff (0 + y) by rw [zero_add],
         Polynomial.coeff_X_pow_mul, Polynomial.coeff_mul_zero, hQ0, one_mul] at hFy
     exact hFy
   -- 3. Cancel Q ^ (m - 1) from (X^y * Q * Ht)^m = Q^(m - 1) * FK
@@ -961,9 +971,9 @@ theorem pure_polynomial_rigidity (Q : ℤ[X]) (hQ0 : Q.coeff 0 = 1) (hQ1 : Q.eva
     -- Choose M = Ht.natDegree + 1 and θ₀ = 0
     let M := Ht.natDegree + 1
     rw [discrete_parseval_shifted Ht (by omega : Ht.natDegree < M) 0]
-    have hpt : ∀ θ : ℝ, ‖Polynomial.aeval (Complex.exp (Complex.I * θ)) Ht‖ ^ 2 ≤ 6 / 5 := by
+    have hpt : ∀ θ : ℝ, ‖Polynomial.aeval (Complex.exp (Complex.I * (θ : ℂ))) Ht‖ ^ 2 ≤ 6 / 5 := by
       intro θ
-      set z := Complex.exp (Complex.I * θ)
+      set z := Complex.exp (Complex.I * (θ : ℂ))
       have hze : ‖z‖ = 1 := by
         dsimp [z]; rw [mul_comm Complex.I]; exact Complex.norm_exp_ofReal_mul_I θ
       have hFK_z := hFK_bnd θ
@@ -974,11 +984,15 @@ theorem pure_polynomial_rigidity (Q : ℤ[X]) (hQ0 : Q.coeff 0 = 1) (hQ1 : Q.eva
       have hsimp : ((m : ℕ) : ℝ) * (2 / (m : ℝ)) = 2 := by field_simp
       rw [hsimp, show (2 : ℝ) = ((2 : ℕ) : ℝ) by norm_num, Real.rpow_natCast] at h1
       exact le_trans h1 hBm_le
+    have hMpos : (0 : ℝ) < (M : ℝ) := by positivity
     calc (1 / (M : ℝ)) * ∑ k ∈ Finset.range M,
-            ‖Polynomial.aeval (Complex.exp (Complex.I * (0 + 2 * Real.pi * (k : ℝ) / (M : ℝ)))) Ht‖ ^ 2
+            ‖Polynomial.aeval (Complex.exp (Complex.I * (((0 : ℝ) + 2 * Real.pi * (k : ℝ) / (M : ℝ) : ℝ) : ℂ))) Ht‖ ^ 2
         ≤ (1 / (M : ℝ)) * ∑ _k ∈ Finset.range M, (6 / 5 : ℝ) := by
-          gcongr with k _; exact hpt _
-      _ = 6 / 5 := by simp; field_simp
+          gcongr with k _
+          exact hpt ((0 : ℝ) + 2 * Real.pi * (k : ℝ) / (M : ℝ))
+      _ = 6 / 5 := by
+          rw [Finset.sum_const, Finset.card_range, nsmul_eq_mul]
+          field_simp
       _ < 2 := by norm_num
   · -- s ≥ 1: Factor Q over ℂ into c * ∏_{r < s} (X - α_r) with |c| ≥ 1
     have hs_pos : 1 ≤ s := Nat.one_le_iff_ne_zero.mpr hs0
@@ -1064,7 +1078,7 @@ theorem pure_polynomial_rigidity (Q : ℤ[X]) (hQ0 : Q.coeff 0 = 1) (hQ1 : Q.eva
     rw [discrete_parseval_shifted Ht hM_gt θ₀]
     -- Pointwise bound at each z_k = exp(I * (θ₀ + 2πk/M)) via AM-GM
     have hpt_k : ∀ k : ℕ,
-        ‖Polynomial.aeval (Complex.exp (Complex.I * (θ₀ + 2 * Real.pi * (k : ℝ) / (M : ℝ)))) Ht‖ ^ 2 ≤
+        ‖Polynomial.aeval (Complex.exp (Complex.I * ((θ₀ + 2 * Real.pi * (k : ℝ) / (M : ℝ) : ℝ) : ℂ))) Ht‖ ^ 2 ≤
         (6 / 5 : ℝ) * ((1 / (s : ℝ)) * ∑ r : Fin s,
           (|wrapPi (θ₀ + 2 * Real.pi * (k : ℝ) / (M : ℝ) - Complex.arg (α r))| / Real.pi) ^ (-p)) := by
       intro k
@@ -1138,7 +1152,7 @@ theorem pure_polynomial_rigidity (Q : ℤ[X]) (hQ0 : Q.coeff 0 = 1) (hQ1 : Q.eva
       exact le_trans hHt_sq (mul_le_mul_of_nonneg_left (le_trans hQ_pow hamgm) (by norm_num))
     -- Average over k ∈ range M, swap sums, apply single_root_discrete_avg_bound!
     calc (1 / (M : ℝ)) * ∑ k ∈ Finset.range M,
-            ‖Polynomial.aeval (Complex.exp (Complex.I * (θ₀ + 2 * Real.pi * (k : ℝ) / (M : ℝ)))) Ht‖ ^ 2
+            ‖Polynomial.aeval (Complex.exp (Complex.I * ((θ₀ + 2 * Real.pi * (k : ℝ) / (M : ℝ) : ℝ) : ℂ))) Ht‖ ^ 2
         ≤ (1 / (M : ℝ)) * ∑ k ∈ Finset.range M,
             (6 / 5 : ℝ) * ((1 / (s : ℝ)) * ∑ r : Fin s,
               (|wrapPi (θ₀ + 2 * Real.pi * (k : ℝ) / (M : ℝ) - Complex.arg (α r))| / Real.pi) ^ (-p)) := by
