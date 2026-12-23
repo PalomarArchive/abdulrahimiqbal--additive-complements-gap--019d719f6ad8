@@ -818,17 +818,17 @@ theorem sum_maxBelow_bounds {A B : Set ℕ} {n₀ N C' : ℕ}
     dsimp [lo] at hI_val
     omega
 
+set_option maxHeartbeats 800000 in
 /-- **Coarse Endpoint Localization (`coarse_endpoint_bounds`):**
 Suppose `IsAlmostPerfect A B` (`0 ∈ A ∩ B`), `∀ n ≥ n₀, rep A B n = 1`, `κ < 8/5`,
 and `A(n) B(n) ≤ κ n` for `n ≥ N_κ`. Fix `Δ_max, C_max : ℕ`.
-Then there exist `δ₀ > 0`, `η > 0`, and `N_* : ℕ` such that for every `N ≥ N_*`
+Then there exist `δ₀ > 0`, `η > 0`, and `Nstar : ℕ` such that for every `N ≥ Nstar`
 with `|A(N)B(N) - N| ≤ Δ_max` and `crossing A B N ≤ C_max`:
 1. Either `maxBelow B N ≤ N / 2` or `maxBelow A N ≤ N / 2` (and not both).
 2. If `maxBelow B N ≤ N / 2`, then:
    - `(1/4 + δ₀) * N < maxBelow B N < (3/8 - δ₀) * N`,
    - `minAbove B N < (4 - η) * maxBelow B N`.
 (And symmetrically if `maxBelow A N ≤ N / 2`.) -/
-set_option maxHeartbeats 800000 in
 theorem coarse_endpoint_bounds {A B : Set ℕ} (h : IsAlmostPerfect A B)
     (h0A : 0 ∈ A) (h0B : 0 ∈ B)
     {n₀ : ℕ} (hn₀ : 1 ≤ n₀) (hr : ∀ n ≥ n₀, rep A B n = 1)
