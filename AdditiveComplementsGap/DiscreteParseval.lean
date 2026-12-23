@@ -1,9 +1,8 @@
 import Mathlib.Algebra.Polynomial.Basic
-import Mathlib.Algebra.Polynomial.Degree.Definitions
 import Mathlib.Algebra.Polynomial.Div
 import Mathlib.Algebra.Polynomial.Eval.Defs
 import Mathlib.Algebra.Polynomial.FieldDivision
-import Mathlib.Algebra.Polynomial.GaussLemma
+import Mathlib.RingTheory.Polynomial.GaussLemma
 import Mathlib.Algebra.Polynomial.Roots
 import Mathlib.Analysis.Complex.Basic
 import Mathlib.Analysis.Complex.Trigonometric
@@ -332,16 +331,6 @@ lemma norm_exp_sub_ge_circular_dist (θ : ℝ) (α : ℂ) :
   have hα : α = (ρ : ℂ) * Complex.exp (Complex.I * φ) := by
     have := Complex.norm_mul_exp_arg_mul_I α
     simpa [ρ, φ, mul_comm] using this.symm
-  have hnorm_eq : ‖Complex.exp (Complex.I * θ) - α‖ = ‖Complex.exp (Complex.I * u) - (ρ : ℂ)‖ := by
-    rw [hα]
-    have hfac : Complex.exp (Complex.I * θ) - (ρ : ℂ) * Complex.exp (Complex.I * φ) =
-        Complex.exp (Complex.I * φ) * (Complex.exp (Complex.I * (θ - φ)) - (ρ : ℂ)) := by
-      rw [mul_sub, ← Complex.exp_add]; congr 1
-      · congr 1; push_cast; ring
-      · ring
-    rw [hfac, norm_mul, Complex.norm_exp_ofReal_mul_I, one_mul, ← exp_wrapPi_eq (θ - φ)]
-    -- Note Complex.norm_exp_ofReal_mul_I expects (φ * I); rewrite I * φ = φ * I
-  -- Wait: rewrite `Complex.I * φ` as `φ * Complex.I` cleanly!
   have hnorm_eq' : ‖Complex.exp (Complex.I * θ) - α‖ = ‖Complex.exp (Complex.I * u) - (ρ : ℂ)‖ := by
     rw [hα]
     have hfac : Complex.exp (Complex.I * θ) - (ρ : ℂ) * Complex.exp (Complex.I * φ) =
@@ -527,18 +516,6 @@ lemma exists_good_shift {s : ℕ} (φ : Fin s → ℝ) {M : ℕ} (hM : 1 ≤ M) 
   let bad : Finset (Fin (s + 1)) :=
     Finset.univ.filter (fun t => ∃ r : Fin s, distMod (cand t) (φ r) < δ)
   have hbad_card : bad.card ≤ s := by
-    -- Map each t ∈ bad to its witness r; by huniq this map is injective on bad!
-    let f : Fin (s + 1) → Fin s := fun t =>
-      if h : ∃ r : Fin s, distMod (cand t) (φ r) < δ then Classical.choose h else
-        -- dummy value only used if s > 0; wait if s = 0 then bad is empty!
-        ⟨0, by
-          by_contra hs0
-          push_neg at hs0
-          have : s = 0 := by omega
-          subst this
-          exact Fin.elim0 (Classical.choose (show ∃ r : Fin 0, False from by
-            -- handle s = 0 separately!
-            exfalso; exact absurd hs0 (by omega)))⟩
     -- Cleanly handle s = 0 vs s ≥ 1!
     rcases Nat.eq_zero_or_pos s with rfl | hs_pos
     · have hbe : bad = ∅ := by
@@ -549,8 +526,8 @@ lemma exists_good_shift {s : ℕ} (φ : Fin s → ℝ) {M : ℕ} (hM : 1 ≤ M) 
         if h : ∃ r : Fin s, distMod (cand t) (φ r) < δ then Classical.choose h else ⟨0, hs_pos⟩
       have hinj : Set.InjOn g (bad : Set (Fin (s + 1))) := by
         intro t₁ ht₁ t₂ ht₂ hgeq
-        have h1 : ∃ r : Fin s, distMod (cand t₁) (φ r) < δ := (Finset.mem_filter.mp ht₁).2
-        have h2 : ∃ r : Fin s, distMod (cand t₂) (φ r) < δ := (Finset.mem_filter.mp ht₂).2
+        have h1 : ∃ r : Fin s, distMod (cand t₁) (φ r) < δ := (Finset.mem_filter.mp (Finset.mem_coe.mp ht₁)).2
+        have h2 : ∃ r : Fin s, distMod (cand t₂) (φ r) < δ := (Finset.mem_filter.mp (Finset.mem_coe.mp ht₂)).2
         have hg1 : g t₁ = Classical.choose h1 := dif_pos h1
         have hg2 : g t₂ = Classical.choose h2 := dif_pos h2
         have hr1 : distMod (cand t₁) (φ (g t₁)) < δ := by rw [hg1]; exact Classical.choose_spec h1
@@ -907,7 +884,7 @@ theorem pure_polynomial_rigidity (Q : ℤ[X]) (hQ0 : Q.coeff 0 = 1) (hQ1 : Q.eva
   have hH_zero : ∀ n < y, H.coeff n = 0 := by
     intro n hn
     induction n using Nat.strong_induction_on with
-    | h n ih =>
+    | ind n ih =>
       have hFn : F.coeff n = 0 := hF_ord n hn
       rw [hFH, Polynomial.coeff_mul] at hFn
       have hsplit : ∑ p ∈ Finset.antidiagonal n, Q.coeff p.1 * H.coeff p.2 =

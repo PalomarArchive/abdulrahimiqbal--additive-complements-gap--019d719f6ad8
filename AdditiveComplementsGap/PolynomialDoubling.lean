@@ -1,6 +1,6 @@
 import AdditiveComplementsGap.ZhangGap
 import Mathlib.Algebra.Polynomial.Basic
-import Mathlib.Algebra.Polynomial.Degree.Definitions
+import Mathlib.Algebra.Polynomial.Div
 import Mathlib.Algebra.Polynomial.Eval.Defs
 import Mathlib.Analysis.Complex.Basic
 import Mathlib.Analysis.Complex.Trigonometric
@@ -319,7 +319,7 @@ theorem diff_exceptional_bound {A B : Set ℕ} {n₀ N : ℕ}
   have hsum_eval : ∑ r ∈ Finset.range N, ((1 : ℤ) - (D r : ℤ) + ((D r * (D r - 1) : ℕ) : ℤ)) =
       ((N : ℤ) - (count A N * count B N : ℤ)) + ((∑ r ∈ Finset.range N, R r * (R r - 1) : ℕ) : ℤ) := by
     simp_rw [Finset.sum_add_distrib, Finset.sum_sub_distrib, Finset.sum_const, Finset.card_range,
-      smul_eq_mul, mul_one]
+      nsmul_eq_mul, mul_one]
     have hD1 : (∑ r ∈ Finset.range N, (D r : ℤ)) = (count A N * count B N : ℤ) := by
       exact_mod_cast hsum_D
     have hDR : (∑ r ∈ Finset.range N, ((D r * (D r - 1) : ℕ) : ℤ)) =
@@ -769,7 +769,7 @@ theorem step2_gap_and_y_bound {A B : Set ℕ} (h : IsAlmostPerfect A B)
         exact hforbid_diff a ha.2 y hy_mem (Or.inl ha.1.1) hlo hhi
       have hinj : Set.InjOn f (A_mid : Set ℕ) := by
         intro a₁ h₁ a₂ h₂ heq
-        simp only [A_mid, Finset.mem_filter, Finset.mem_Ioc] at h₁ h₂
+        simp only [Finset.mem_coe, A_mid, Finset.mem_filter, Finset.mem_Ioc] at h₁ h₂
         have hmod : ((y : ℤ) - a₁) % (N : ℤ) = ((y : ℤ) - a₂) % (N : ℤ) := by
           have hn1 : 0 ≤ ((y : ℤ) - a₁) % (N : ℤ) := Int.emod_nonneg _ (by omega)
           have hn2 : 0 ≤ ((y : ℤ) - a₂) % (N : ℤ) := Int.emod_nonneg _ (by omega)
@@ -826,7 +826,7 @@ theorem step2_gap_and_y_bound {A B : Set ℕ} (h : IsAlmostPerfect A B)
         exact hforbid_diff a₀ ha₀ b hb.2 (Or.inl ha₀_lo) hlo hhi
       have hinj : Set.InjOn f (B_mid : Set ℕ) := by
         intro b₁ h₁ b₂ h₂ heq
-        simp only [B_mid, Finset.mem_filter, Finset.mem_Ioc] at h₁ h₂
+        simp only [Finset.mem_coe, B_mid, Finset.mem_filter, Finset.mem_Ioc] at h₁ h₂
         have hmod : ((b₁ : ℤ) - a₀) % (N : ℤ) = ((b₂ : ℤ) - a₀) % (N : ℤ) := by
           have hn1 : 0 ≤ ((b₁ : ℤ) - a₀) % (N : ℤ) := Int.emod_nonneg _ (by omega)
           have hn2 : 0 ≤ ((b₂ : ℤ) - a₀) % (N : ℤ) := Int.emod_nonneg _ (by omega)
@@ -1424,7 +1424,7 @@ theorem step3_polynomial_doubling {A B : Set ℕ} (h : IsAlmostPerfect A B)
   have hB1_deg : ∀ m > aN + 2 * bN + 1 + n₀, B₁.coeff m = 0 := by
     intro m
     induction m using Nat.strong_induction_on with
-    | h m ih =>
+    | ind m ih =>
       intro hm
       by_cases hm_le : m ≤ y + N / 2
       · -- Compute (Q * B₁).coeff m = 0 (since m > aN + 2*bN + 1 and m ≤ y + N / 2!)
@@ -1483,7 +1483,7 @@ theorem step3_polynomial_doubling {A B : Set ℕ} (h : IsAlmostPerfect A B)
   have hF1_zero_below : ∀ n < 2 * y, F₁.coeff n = 0 := by
     intro n
     induction n using Nat.strong_induction_on with
-    | h n ih =>
+    | ind n ih =>
       intro hn
       have hsq_n : ((F_poly A B n₀ N) ^ 2).coeff n = 0 := by
         rw [sq, Polynomial.coeff_mul]

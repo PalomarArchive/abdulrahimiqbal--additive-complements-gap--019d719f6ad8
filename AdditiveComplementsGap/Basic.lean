@@ -1,6 +1,6 @@
 import Mathlib.Data.Finset.Card
-import Mathlib.Data.Nat.Lattice
-import Mathlib.Data.Real.Basic
+import Mathlib.Order.Lattice.Nat
+import Mathlib.Basic.Real.Basic
 import Mathlib.Order.Filter.AtTopBot.Basic
 import Mathlib.Order.LiminfLimsup
 import Mathlib.Topology.Instances.Real.Lemmas
@@ -108,13 +108,13 @@ lemma count_le_succ (A : Set ℕ) (n : ℕ) : count A n ≤ n + 1 := by
       ≤ (Finset.range (n + 1)).card := Finset.card_filter_le _ _
     _ = n + 1 := Finset.card_range _
 
-lemma count_succ (A : Set ℕ) (n : ℕ) :
+lemma count_succ (A : Set ℕ) (n : ℕ) [Decidable (n + 1 ∈ A)] :
     count A (n + 1) = count A n + if n + 1 ∈ A then 1 else 0 := by
   classical
   unfold count
   rw [Finset.range_add_one, Finset.filter_insert]
   split_ifs with h
-  · rw [Finset.card_insert_of_not_mem]
+  · rw [Finset.card_insert_of_notMem]
     simp
   · omega
 
@@ -209,7 +209,7 @@ lemma rep_le_one_iff (A B : Set ℕ) (n : ℕ) :
         ((Finset.range (n + 1)).filter (· ∈ B))).filter (fun p => p.1 + p.2 = n) := by
       simp only [Finset.mem_filter, Finset.mem_product, Finset.mem_range]
       exact ⟨⟨⟨by omega, ha₂⟩, ⟨by omega, hb₂⟩⟩, h₂⟩
-    exact Prod.mk.inj (h hp₁ hp₂)
+    exact Prod.mk.inj (h (a₁, b₁) hp₁ (a₂, b₂) hp₂)
   · intro h p₁ hp₁ p₂ hp₂
     simp only [Finset.mem_filter, Finset.mem_product, Finset.mem_range] at hp₁ hp₂
     obtain ⟨h1, h2⟩ := h p₁.1 hp₁.1.1.2 p₁.2 hp₁.1.2.2 p₂.1 hp₂.1.1.2 p₂.2 hp₂.1.2.2 hp₁.2 hp₂.2
@@ -253,7 +253,7 @@ theorem count_mul_eq_sum_rep_add_crossing (A B : Set ℕ) (N : ℕ) :
   have hsplit : (SA ×ˢ SB).card =
       ((SA ×ˢ SB).filter (fun p => p.1 + p.2 ≤ N)).card +
       ((SA ×ˢ SB).filter (fun p => N < p.1 + p.2)).card := by
-    have := Finset.filter_card_add_filter_neg_card_eq_card (s := SA ×ˢ SB)
+    have := Finset.card_filter_add_card_filter_not (s := SA ×ˢ SB)
       (p := fun p => p.1 + p.2 ≤ N)
     simpa [not_le] using this.symm
   rw [hsplit]
@@ -262,11 +262,10 @@ theorem count_mul_eq_sum_rep_add_crossing (A B : Set ℕ) (N : ℕ) :
   congr 1
   have hfiber : ((SA ×ˢ SB).filter (fun p => p.1 + p.2 ≤ N)).card =
       ∑ n ∈ Finset.range (N + 1),
-        (((SA ×ˢ SB).filter (fun p => p.1 + p.2 ≤ N)).filter (fun p => p.1 + p.2 = n)).card := by
-    rw [← Finset.card_eq_sum_card_fiberwise]
-    intro p hp
-    simp only [Finset.mem_filter, Finset.mem_range] at hp ⊢
-    omega
+        (((SA ×ˢ SB).filter (fun p => p.1 + p.2 ≤ N)).filter (fun p => p.1 + p.2 = n)).card :=
+    Finset.card_eq_sum_card_fiberwise fun p hp => by
+      simp only [Finset.mem_filter, Finset.mem_range] at hp ⊢
+      omega
   rw [hfiber]
   refine Finset.sum_congr rfl fun n hn => ?_
   rw [rep_eq_card_pairs]
@@ -290,11 +289,10 @@ lemma count_mul_le_sum_rep (A B : Set ℕ) (u v : ℕ) :
     simp [count, SA, SB, Finset.card_product]
   rw [hcard]
   have hfiber : (SA ×ˢ SB).card =
-      ∑ n ∈ Finset.range (u + v + 1), ((SA ×ˢ SB).filter (fun p => p.1 + p.2 = n)).card := by
-    rw [← Finset.card_eq_sum_card_fiberwise]
-    intro p hp
-    simp only [Finset.mem_product, Finset.mem_filter, Finset.mem_range, SA, SB] at hp ⊢
-    omega
+      ∑ n ∈ Finset.range (u + v + 1), ((SA ×ˢ SB).filter (fun p => p.1 + p.2 = n)).card :=
+    Finset.card_eq_sum_card_fiberwise fun p hp => by
+      simp only [Finset.mem_product, Finset.mem_filter, Finset.mem_range, SA, SB] at hp ⊢
+      omega
   rw [hfiber]
   refine Finset.sum_le_sum fun n _ => ?_
   rw [rep_eq_card_pairs]
@@ -355,13 +353,12 @@ theorem eventual_unique_rep {A B : Set ℕ} (h : IsAlmostPerfect A B) :
     have hne : (Set.range S).Nonempty := ⟨S 0, 0, rfl⟩
     have hfin : (Set.range S).Finite :=
       (Set.finite_Iic (M + N₀).toNat).subset (by rintro _ ⟨m, rfl⟩; exact hS_bdd m)
-    obtain ⟨y, ⟨m₀, rfl⟩, hy⟩ := hfin.exists_maximal_wrt id _ hne
+    obtain ⟨y, hy_mem, hy_max⟩ := hfin.toFinset.exists_max_image id (by simpa using hne)
+    rw [Set.Finite.mem_toFinset] at hy_mem
+    obtain ⟨m₀, rfl⟩ := hy_mem
     refine ⟨m₀, fun m hm => ?_⟩
     have h1 : S m₀ ≤ S m := hS_mono hm
-    have h2 : S m ≤ S m₀ := by
-      by_contra hlt
-      push_neg at hlt
-      exact absurd (hy (S m) ⟨m, rfl⟩ (le_of_lt hlt)) (ne_of_lt hlt)
+    have h2 : S m ≤ S m₀ := hy_max (S m) (hfin.mem_toFinset.mpr ⟨m, rfl⟩)
     omega
   obtain ⟨m₀, hm₀⟩ := hmax
   refine ⟨max 1 (N₀ + m₀), le_max_left _ _, fun n hn => ?_⟩
@@ -394,7 +391,7 @@ lemma crossing_eq_excess_sub {A B : Set ℕ} {n₀ : ℕ}
     rw [Finset.sum_congr rfl h1, Finset.sum_const, Nat.card_Ico, smul_eq_mul, mul_one]
   have hcast : (∑ k ∈ Finset.range n₀, ((rep A B k : ℤ) - 1)) =
       (∑ k ∈ Finset.range n₀, (rep A B k : ℤ)) - n₀ := by
-    rw [Finset.sum_sub_distrib, Finset.sum_const, Finset.card_range, smul_eq_mul, mul_one]
+    rw [Finset.sum_sub_distrib, Finset.sum_const, Finset.card_range, nsmul_eq_mul, mul_one]
   rw [hcast]
   have hrect_z : (count A N * count B N : ℤ) =
       (∑ k ∈ Finset.range n₀, (rep A B k : ℤ)) + (N + 1 - n₀ : ℕ) + (crossing A B N : ℤ) := by
@@ -471,31 +468,36 @@ theorem exists_minExcess_spec {A B : Set ℕ} (h : IsAlmostPerfect A B) :
   -- Prove minExcess A B = L
   unfold minExcess
   apply le_antisymm
-  · apply Filter.liminf_le_of_frequently_le'
+  · apply Filter.liminf_le_of_frequently_le
     · rw [Filter.frequently_atTop]
       intro N
       obtain ⟨n, hn, heq⟩ := hio N
       exact ⟨n, hn, le_of_eq heq⟩
-    · exact ⟨1 + c₀, Filter.eventually_atTop.mpr ⟨n₀, hlb⟩⟩
+    · refine ⟨1 + c₀, ?_⟩
+      rw [Filter.eventually_map, Filter.eventually_atTop]
+      exact ⟨n₀, hlb⟩
   · apply Filter.le_liminf_of_le
-    · exact ⟨M, Filter.eventually_atTop.mpr ⟨0, fun _ _ => le_refl _⟩⟩
-    · intro b hb
-      rw [Filter.eventually_atTop] at hb ⊢
-      refine ⟨N₁, fun n hn => ?_⟩
-      exact le_trans (by
-        obtain ⟨N₂, hN₂⟩ := hb
-        obtain ⟨m, hm, hmeq⟩ := hio N₂
-        have := hN₂ m hm
-        omega) (hN₁ n hn)
+    · refine ⟨M, fun a ha => ?_⟩
+      rw [Filter.eventually_map, Filter.eventually_atTop] at ha
+      obtain ⟨N₂, hN₂⟩ := ha
+      obtain ⟨m, hm, hle⟩ := hM N₂
+      have h1 : a ≤ (count A m * count B m : ℤ) - m := hN₂ m hm
+      omega
+    · rw [Filter.eventually_atTop]
+      exact ⟨N₁, hN₁⟩
 
-/-- Real-variable `upperRatio` is bounded above by `2` for any almost perfect pair. -/
+/-- Real-variable `upperRatio` is bounded below by `0`. -/
 lemma upperRatio_bddBelow (A B : Set ℕ) :
     IsCoboundedUnder (· ≤ ·) atTop
       (fun x : ℝ => ((count A ⌊x⌋₊ * count B ⌊x⌋₊ : ℕ) : ℝ) / x) := by
-  refine ⟨0, ?_⟩
-  rw [Filter.eventually_map, Filter.eventually_atTop]
-  refine ⟨1, fun x hx => ?_⟩
-  positivity
+  refine ⟨0, fun a ha => ?_⟩
+  rw [Filter.eventually_map, Filter.eventually_atTop] at ha
+  obtain ⟨X, hX⟩ := ha
+  have hx := hX (max 1 X) (le_max_right _ _)
+  have hnn : (0 : ℝ) ≤ ((count A ⌊max 1 X⌋₊ * count B ⌊max 1 X⌋₊ : ℕ) : ℝ) / max 1 X := by
+    have : (0 : ℝ) < max 1 X := lt_of_lt_of_le (by norm_num) (le_max_left _ _)
+    positivity
+  exact le_trans hnn hx
 
 lemma upperRatio_bddAbove {A B : Set ℕ} (h : IsAlmostPerfect A B) :
     IsBoundedUnder (· ≤ ·) atTop
@@ -505,12 +507,13 @@ lemma upperRatio_bddAbove {A B : Set ℕ} (h : IsAlmostPerfect A B) :
   refine ⟨2 + C₀, ?_⟩
   rw [Filter.eventually_map, Filter.eventually_atTop]
   refine ⟨1, fun x hx => ?_⟩
+  dsimp only
   have hfloor : (⌊x⌋₊ : ℝ) ≤ x := Nat.floor_le (by linarith)
-  have hmul : (count A ⌊x⌋₊ * count B ⌊x⌋₊ : ℝ) ≤ 2 * x + C₀ := by
+  have hmul : ((count A ⌊x⌋₊ * count B ⌊x⌋₊ : ℕ) : ℝ) ≤ 2 * x + C₀ := by
     have hnat := hC₀ ⌊x⌋₊ ⌊x⌋₊
-    have hcast : ((count A ⌊x⌋₊ * count B ⌊x⌋₊ : ℕ) : ℝ) ≤ (⌊x⌋₊ + ⌊x⌋₊ + C₀ : ℕ) := by
+    have hcast : ((count A ⌊x⌋₊ * count B ⌊x⌋₊ : ℕ) : ℝ) ≤ ((⌊x⌋₊ + ⌊x⌋₊ + C₀ : ℕ) : ℝ) := by
       exact_mod_cast hnat
-    push_cast at hcast
+    push_cast at hcast ⊢
     linarith
   rw [div_le_iff₀ (by linarith : (0 : ℝ) < x)]
   nlinarith
@@ -529,12 +532,12 @@ theorem upperRatio_le_two {A B : Set ℕ} (h : IsAlmostPerfect A B) :
   have hfloor : (⌊x⌋₊ : ℝ) ≤ x := Nat.floor_le (by linarith)
   have hnat := hC₀ ⌊x⌋₊ ⌊x⌋₊
   have hcast : ((count A ⌊x⌋₊ * count B ⌊x⌋₊ : ℕ) : ℝ) ≤ 2 * x + C₀ := by
-    have : ((count A ⌊x⌋₊ * count B ⌊x⌋₊ : ℕ) : ℝ) ≤ (⌊x⌋₊ + ⌊x⌋₊ + C₀ : ℕ) := by
+    have : ((count A ⌊x⌋₊ * count B ⌊x⌋₊ : ℕ) : ℝ) ≤ ((⌊x⌋₊ + ⌊x⌋₊ + C₀ : ℕ) : ℝ) := by
       exact_mod_cast hnat
-    push_cast at this
+    push_cast at this ⊢
     linarith
   rw [div_le_iff₀ (by linarith : (0 : ℝ) < x)]
-  have hC : (C₀ : ℝ) ≤ ε * x := (div_le_iff₀ hε).mp hx2
+  have hC : (C₀ : ℝ) ≤ ε * x := by linarith [(div_le_iff₀ hε).mp hx2]
   linarith
 
 lemma upperRatio_comm (A B : Set ℕ) : upperRatio A B = upperRatio B A := by
@@ -594,7 +597,7 @@ lemma count_shiftSet (A : Set ℕ) (a₀ n : ℕ) (ha₀ : ∀ a ∈ A, a₀ ≤
     have hge := ha₀ a ha.2
     refine ⟨a - a₀, ⟨by omega, ?_⟩, by omega⟩
     have : a - a₀ + a₀ = a := by omega
-    rwa [this]
+    rw [this]; exact ha.2
 
 lemma rep_shiftSet (A B : Set ℕ) (a₀ b₀ n : ℕ)
     (ha₀ : ∀ a ∈ A, a₀ ≤ a) (hb₀ : ∀ b ∈ B, b₀ ≤ b) :
@@ -616,9 +619,9 @@ lemma rep_shiftSet (A B : Set ℕ) (a₀ b₀ n : ℕ)
     have hb := hb₀ p.2 hp.1.2.2
     refine ⟨(p.1 - a₀, p.2 - b₀), ⟨⟨⟨by omega, ?_⟩, ⟨by omega, ?_⟩⟩, by omega⟩, ?_⟩
     · have : p.1 - a₀ + a₀ = p.1 := by omega
-      rwa [this]
+      rw [this]; exact hp.1.1.2
     · have : p.2 - b₀ + b₀ = p.2 := by omega
-      rwa [this]
+      rw [this]; exact hp.1.2.2
     · exact Prod.ext (by omega) (by omega)
 
 lemma rep_eq_zero_of_lt_min_add {A B : Set ℕ} {a₀ b₀ n : ℕ}
@@ -729,7 +732,7 @@ theorem shift_upperRatio_eq {A B : Set ℕ} (h : IsAlmostPerfect A B) :
         have := (div_le_iff₀ hε).mp (by linarith : 2 * (κ + 1) * (m : ℝ) / ε ≤ x)
         linarith
       nlinarith
-    push_cast at hmul
+    push_cast at hmul ⊢
     nlinarith
   · -- Λ(A, B) ≤ Λ(A', B')
     unfold upperRatio
@@ -746,7 +749,6 @@ theorem shift_upperRatio_eq {A B : Set ℕ} (h : IsAlmostPerfect A B) :
         rw [count_shiftSet B b₀ _ hb₀_le]
         exact count_mono B (by omega)
       gcongr
-      exact_mod_cast Nat.mul_le_mul hA_le hB_le
     · exact upperRatio_bddBelow _ _
     · exact upperRatio_bddAbove h'
 
@@ -760,8 +762,7 @@ lemma not_mem_of_crossing_le {A B : Set ℕ} {N C : ℕ}
     let SB := ((Finset.range (N + 1)).filter (· ∈ B)).erase 0
     have hcard : SB.card ≥ count B N - 1 := by
       dsimp [SB, count]
-      have := Finset.card_erase_le (s := (Finset.range (N + 1)).filter (· ∈ B)) (a := 0)
-      omega
+      exact Finset.pred_card_le_card_erase
     have hinj : SB.card ≤ crossing A B N := by
       unfold crossing
       have h1 : (SB.image (fun b => (N, b))).card ≤
@@ -780,8 +781,7 @@ lemma not_mem_of_crossing_le {A B : Set ℕ} {N C : ℕ}
     let SA := ((Finset.range (N + 1)).filter (· ∈ A)).erase 0
     have hcard : SA.card ≥ count A N - 1 := by
       dsimp [SA, count]
-      have := Finset.card_erase_le (s := (Finset.range (N + 1)).filter (· ∈ A)) (a := 0)
-      omega
+      exact Finset.pred_card_le_card_erase
     have hinj : SA.card ≤ crossing A B N := by
       unfold crossing
       have h1 : (SA.image (fun a => (a, N))).card ≤
@@ -818,7 +818,7 @@ lemma Ebin_rec_iff (n : ℕ) :
 lemma Ebin_base4_bij (n : ℕ) :
     ∃! p : ℕ × ℕ, p.1 ∈ Ebin ∧ p.2 ∈ Ebin ∧ 2 * p.1 + p.2 = n := by
   induction n using Nat.strong_induction_on with
-  | h n ih =>
+  | ind n ih =>
     rcases eq_or_ne n 0 with rfl | hne
     · refine ⟨(0, 0), ⟨zero_mem_Ebin, zero_mem_Ebin, rfl⟩, ?_⟩
       rintro ⟨a, b⟩ ⟨_, _, hab⟩
@@ -862,7 +862,7 @@ lemma binToFour_eq (n : ℕ) : binToFour n = 4 * binToFour (n / 2) + n % 2 := by
 
 lemma binToFour_mem_Ebin (v : ℕ) : binToFour v ∈ Ebin := by
   induction v using Nat.strong_induction_on with
-  | h v ih =>
+  | ind v ih =>
     rcases eq_or_ne v 0 with rfl | hne
     · simp [binToFour, zero_mem_Ebin]
     · rw [binToFour_eq, Ebin_rec_iff]
@@ -874,7 +874,7 @@ lemma binToFour_mem_Ebin (v : ℕ) : binToFour v ∈ Ebin := by
 lemma binToFour_strictMono : StrictMono binToFour := by
   intro a b hab
   induction b using Nat.strong_induction_on generalizing a with
-  | h b ih =>
+  | ind b ih =>
     rw [binToFour_eq a, binToFour_eq b]
     by_cases hq : a / 2 < b / 2
     · have hlt := ih (b / 2) (Nat.div_lt_self (by omega) (by omega)) hq
@@ -885,7 +885,7 @@ lemma binToFour_strictMono : StrictMono binToFour := by
 
 lemma binToFour_surj_Ebin {e : ℕ} (he : e ∈ Ebin) : ∃ v : ℕ, binToFour v = e := by
   induction e using Nat.strong_induction_on with
-  | h e ih =>
+  | ind e ih =>
     rcases eq_or_ne e 0 with rfl | hne
     · exact ⟨0, rfl⟩
     · rw [Ebin_rec_iff] at he
@@ -899,7 +899,7 @@ lemma binToFour_surj_Ebin {e : ℕ} (he : e ∈ Ebin) : ∃ v : ℕ, binToFour v
 
 lemma binToFour_pow_two (k : ℕ) : binToFour (2 ^ k) = 4 ^ k := by
   induction k with
-  | zero => simp [binToFour]
+  | zero => rw [pow_zero, pow_zero, binToFour_eq]; simp [binToFour]
   | succ k ih =>
     rw [binToFour_eq]
     have h1 : 2 ^ (k + 1) / 2 = 2 ^ k := by rw [pow_succ]; omega
@@ -928,7 +928,7 @@ lemma binToFour_le_div_three {v k : ℕ} (hv : v < 2 ^ k) :
 /-- Zhang's elementary digit inequality: `v^2 ≤ 3 * binToFour v`. -/
 lemma sq_le_three_mul_binToFour (v : ℕ) : v ^ 2 ≤ 3 * binToFour v := by
   induction v using Nat.strong_induction_on with
-  | h v ih =>
+  | ind v ih =>
     rcases eq_or_ne v 0 with rfl | hne
     · simp [binToFour]
     · rw [binToFour_eq]
@@ -1026,7 +1026,7 @@ theorem upperRatio_ebin_eq_three_halves :
   have hAP : IsAlmostPerfect ((2 * ·) '' Ebin) Ebin := by
     refine ⟨?_, ?_, ⟨0, fun n _ => ?_⟩, ⟨1, fun N => ?_⟩⟩
     · exact Set.infinite_of_injective_forall_mem
-        (fun a b h => binToFour_strictMono.injective (by omega : binToFour a = binToFour b))
+        (fun a b h => binToFour_strictMono.injective (by dsimp at h; omega : binToFour a = binToFour b))
         (fun v => ⟨binToFour v, binToFour_mem_Ebin v, rfl⟩)
     · exact Set.infinite_of_injective_forall_mem binToFour_strictMono.injective binToFour_mem_Ebin
     · rw [rep_pos_iff]
@@ -1035,11 +1035,11 @@ theorem upperRatio_ebin_eq_three_halves :
     · -- At n = 4^k - 1 ≥ N: A(n) = B(n) = 2^k, A(n)B(n) - n = 1
       let k := N + 1
       have h4k : 4 ^ k - 1 ≥ N := by
-        have : k < 4 ^ k := lt_trans (Nat.lt_pow_self (by omega : 1 < 4)) (le_refl _)
+        have : k < 4 ^ k := Nat.lt_pow_self (by omega : 1 < 4)
         omega
       refine ⟨4 ^ k - 1, h4k, ?_⟩
       have hB : count Ebin (4 ^ k - 1) = 2 ^ k := by
-        have hlt := binToFour_lt_pow_four (v := 2 ^ k - 1) (k := k) (by positivity)
+        have hlt := binToFour_lt_pow_four (v := 2 ^ k - 1) (k := k) (Nat.sub_lt (by positivity) (by omega))
         have h1 : count Ebin (binToFour (2 ^ k - 1)) ≤ count Ebin (4 ^ k - 1) :=
           count_mono Ebin (by omega)
         have h2 : count Ebin (4 ^ k - 1) ≤ count Ebin (binToFour (2 ^ k - 1)) := by
@@ -1062,7 +1062,7 @@ theorem upperRatio_ebin_eq_three_halves :
       have hA : count ((2 * ·) '' Ebin) (4 ^ k - 1) = 2 ^ k := by
         rw [count_twoEbin_eq]
         have hle1 : binToFour (2 ^ k - 1) ≤ (4 ^ k - 1) / 2 := by
-          have := binToFour_le_div_three (v := 2 ^ k - 1) (k := k) (by positivity)
+          have := binToFour_le_div_three (v := 2 ^ k - 1) (k := k) (Nat.sub_lt (by positivity) (by omega))
           omega
         have h1 : count Ebin (binToFour (2 ^ k - 1)) ≤ count Ebin ((4 ^ k - 1) / 2) :=
           count_mono Ebin hle1
@@ -1075,7 +1075,8 @@ theorem upperRatio_ebin_eq_three_halves :
       have hsq : (2 ^ k : ℤ) * (2 ^ k : ℤ) = (4 ^ k : ℤ) := by
         rw [← mul_pow]; norm_num
       have h4pos : 1 ≤ 4 ^ k := Nat.one_le_pow k 4 (by omega)
-      omega
+      push_cast [Nat.cast_sub h4pos]
+      linarith
   apply le_antisymm
   · -- Upper bound ≤ 3/2 (Zhang Section 6)
     refine le_of_forall_pos_le_add fun ε hε => ?_
@@ -1086,7 +1087,7 @@ theorem upperRatio_ebin_eq_three_halves :
     obtain ⟨K, hK⟩ := exists_nat_gt (1 / ε)
     refine ⟨(4 ^ K : ℝ), fun x hx => ?_⟩
     set n := ⌊x⌋₊
-    have h4K_le_n : 4 ^ K ≤ n := Nat.le_floor hx
+    have h4K_le_n : 4 ^ K ≤ n := Nat.le_floor (by exact_mod_cast hx)
     have hn_pos : 1 ≤ n := le_trans (Nat.one_le_pow K 4 (by omega)) h4K_le_n
     let k := Nat.log 4 n
     have hk_ge : K ≤ k := Nat.le_log_of_pow_le (by omega) h4K_le_n
@@ -1121,7 +1122,7 @@ theorem upperRatio_ebin_eq_three_halves :
           obtain ⟨v, rfl⟩ := binToFour_surj_Ebin he.2
           have hv : v < 2 * H := by
             by_contra hge; push_neg at hge
-            have : 2 ^ (k + 1) ≤ v := by dsimp [H]; rw [pow_succ']; omega
+            have : 2 ^ (k + 1) ≤ v := by rw [pow_succ']; exact hge
             have := binToFour_strictMono.monotone this
             rw [binToFour_pow_two] at this
             omega
@@ -1183,18 +1184,22 @@ theorem upperRatio_ebin_eq_three_halves :
           omega
         -- binToFour (H + v) = 4^k + binToFour v
         have hbtf_add : binToFour (H + v) = 4 ^ k + binToFour v := by
-          clear hbtf_le hcnt_B hA_le hB_ge hB_le hmain hn2
-          induction k generalizing v with
-          | zero =>
-            have hv0 : v = 0 := by omega
-            subst hv0; simp [H, binToFour]
-          | succ k ihk =>
-            rw [binToFour_eq (2 ^ (k + 1) + v), binToFour_eq v]
-            have hq : (2 ^ (k + 1) + v) / 2 = 2 ^ k + v / 2 := by rw [pow_succ]; omega
-            have hr : (2 ^ (k + 1) + v) % 2 = v % 2 := by rw [pow_succ]; omega
-            have hv' : v / 2 < 2 ^ k := by rw [pow_succ] at hv_lt; omega
-            rw [hq, hr, ihk (v / 2) hv', pow_succ']
-            ring
+          have hgen : ∀ m u, u < 2 ^ m → binToFour (2 ^ m + u) = 4 ^ m + binToFour u := by
+            intro m
+            induction m with
+            | zero =>
+              intro u hu
+              have hu0 : u = 0 := by omega
+              subst hu0; rw [pow_zero, pow_zero, add_zero, binToFour_eq]; simp [binToFour]
+            | succ m ihm =>
+              intro u hu
+              rw [binToFour_eq (2 ^ (m + 1) + u), binToFour_eq u]
+              have hq : (2 ^ (m + 1) + u) / 2 = 2 ^ m + u / 2 := by rw [pow_succ]; omega
+              have hr : (2 ^ (m + 1) + u) % 2 = u % 2 := by rw [pow_succ]; omega
+              have hu' : u / 2 < 2 ^ m := by rw [pow_succ] at hu; omega
+              rw [hq, hr, ihm (u / 2) hu', pow_succ']
+              ring
+          exact hgen k v hv_lt
         have hv_sq : v ^ 2 ≤ 3 * binToFour v := sq_le_three_mul_binToFour v
         have hn_lb : (H : ℝ) ^ 2 + (v : ℝ) ^ 2 / 3 ≤ (n : ℝ) := by
           have h1 : 4 ^ k + binToFour v ≤ n := by omega
@@ -1259,18 +1264,22 @@ theorem upperRatio_ebin_eq_three_halves :
             omega
           omega
         have hbtf_add : binToFour (H + v) = 4 ^ k + binToFour v := by
-          clear hbtf_le hcnt_A hA_ge hA_le hB_ge hB_le hmain hn2
-          induction k generalizing v with
-          | zero =>
-            have hv0 : v = 0 := by omega
-            subst hv0; simp [H, binToFour]
-          | succ k ihk =>
-            rw [binToFour_eq (2 ^ (k + 1) + v), binToFour_eq v]
-            have hq : (2 ^ (k + 1) + v) / 2 = 2 ^ k + v / 2 := by rw [pow_succ]; omega
-            have hr : (2 ^ (k + 1) + v) % 2 = v % 2 := by rw [pow_succ]; omega
-            have hv' : v / 2 < 2 ^ k := by rw [pow_succ] at hv_lt; omega
-            rw [hq, hr, ihk (v / 2) hv', pow_succ']
-            ring
+          have hgen : ∀ m u, u < 2 ^ m → binToFour (2 ^ m + u) = 4 ^ m + binToFour u := by
+            intro m
+            induction m with
+            | zero =>
+              intro u hu
+              have hu0 : u = 0 := by omega
+              subst hu0; rw [pow_zero, pow_zero, add_zero, binToFour_eq]; simp [binToFour]
+            | succ m ihm =>
+              intro u hu
+              rw [binToFour_eq (2 ^ (m + 1) + u), binToFour_eq u]
+              have hq : (2 ^ (m + 1) + u) / 2 = 2 ^ m + u / 2 := by rw [pow_succ]; omega
+              have hr : (2 ^ (m + 1) + u) % 2 = u % 2 := by rw [pow_succ]; omega
+              have hu' : u / 2 < 2 ^ m := by rw [pow_succ] at hu; omega
+              rw [hq, hr, ihm (u / 2) hu', pow_succ']
+              ring
+          exact hgen k v hv_lt
         have hv_sq : v ^ 2 ≤ 3 * binToFour v := sq_le_three_mul_binToFour v
         have hn_lb : 2 * ((H : ℝ) ^ 2 + (v : ℝ) ^ 2 / 3) ≤ (n : ℝ) := by
           have h1 : 2 * (4 ^ k + binToFour v) ≤ n := by omega
@@ -1286,8 +1295,8 @@ theorem upperRatio_ebin_eq_three_halves :
           have : count ((2 * ·) '' Ebin) n * count Ebin n ≤ (H + v + 1) * (2 * H) := by
             rw [hcnt_A]; exact Nat.mul_le_mul_left _ hB_le
           have hcast : ((count ((2 * ·) '' Ebin) n * count Ebin n : ℕ) : ℝ) ≤
-              ((H + v + 1) * (2 * H) : ℕ) := by exact_mod_cast this
-          push_cast at hcast
+              (((H + v + 1) * (2 * H) : ℕ) : ℝ) := by exact_mod_cast this
+          push_cast at hcast ⊢
           linarith
         have hkey : (H : ℝ) * ((H : ℝ) + (v : ℝ)) ≤ (3 / 2) * ((H : ℝ) ^ 2 + (v : ℝ) ^ 2 / 3) := by
           nlinarith [sq_nonneg ((H : ℝ) - (v : ℝ))]
@@ -1299,7 +1308,7 @@ theorem upperRatio_ebin_eq_three_halves :
           rw [one_div, inv_mul_eq_div, le_div_iff₀ hHpos]
           nlinarith
         nlinarith
-    have hnx : (n : ℝ) ≤ x := Nat.floor_le (by positivity)
+    have hnx : (n : ℝ) ≤ x := Nat.floor_le (le_trans (by positivity) hx)
     have hnpos : (0 : ℝ) < n := by positivity
     calc ((count ((2 * ·) '' Ebin) n * count Ebin n : ℕ) : ℝ) / x
         ≤ ((count ((2 * ·) '' Ebin) n * count Ebin n : ℕ) : ℝ) / (n : ℝ) := by
@@ -1312,18 +1321,20 @@ theorem upperRatio_ebin_eq_three_halves :
     let k := N + 1
     let z := 2 * binToFour (2 ^ k - 1)
     have h3 : 3 * binToFour (2 ^ k - 1) + 1 = 4 ^ k := by
-      clear N
-      induction k with
-      | zero => simp [binToFour]
-      | succ k ih =>
-        have h1 : 2 ^ (k + 1) - 1 = 2 * (2 ^ k - 1) + 1 := by
-          have : 1 ≤ 2 ^ k := Nat.one_le_pow k 2 (by omega)
-          rw [pow_succ']; omega
-        rw [h1, binToFour_eq]
-        have hq : (2 * (2 ^ k - 1) + 1) / 2 = 2 ^ k - 1 := by omega
-        have hr : (2 * (2 ^ k - 1) + 1) % 2 = 1 := by omega
-        rw [hq, hr, pow_succ']
-        omega
+      have h3all : ∀ m, 3 * binToFour (2 ^ m - 1) + 1 = 4 ^ m := by
+        intro m
+        induction m with
+        | zero => simp [binToFour]
+        | succ m ih =>
+          have h1 : 2 ^ (m + 1) - 1 = 2 * (2 ^ m - 1) + 1 := by
+            have : 1 ≤ 2 ^ m := Nat.one_le_pow m 2 (by omega)
+            rw [pow_succ']; omega
+          rw [h1, binToFour_eq]
+          have hq : (2 * (2 ^ m - 1) + 1) / 2 = 2 ^ m - 1 := by omega
+          have hr : (2 * (2 ^ m - 1) + 1) % 2 = 1 := by omega
+          rw [hq, hr, pow_succ']
+          omega
+      exact h3all k
     have hz_ge : z ≥ N := by
       have : 4 ^ k ≥ 4 * k := by
         induction k with
@@ -1384,7 +1395,10 @@ theorem modBinary_properties {a₀ b₀ M : ℕ} {C₀ D₀ : Finset ℕ}
     rw [rep_le_one_iff]
     rintro _ ⟨c₁, hc₁, e₁, he₁, rfl⟩ _ ⟨d₁, hd₁, f₁, hf₁, rfl⟩
            _ ⟨c₂, hc₂, e₂, he₂, rfl⟩ _ ⟨d₂, hd₂, f₂, hf₂, rfl⟩ h₁ h₂
-    have hsum : (c₁ + d₁) + M * (2 * e₁ + f₁) = (c₂ + d₂) + M * (2 * e₂ + f₂) := by omega
+    have hsum : (c₁ + d₁) + M * (2 * e₁ + f₁) = (c₂ + d₂) + M * (2 * e₂ + f₂) := by
+      have h12 : 0 + c₁ + 2 * M * e₁ + (0 + d₁ + M * f₁) =
+          0 + c₂ + 2 * M * e₂ + (0 + d₂ + M * f₂) := h₁.trans h₂.symm
+      linarith
     have hmod : (c₁ + d₁) % M = (c₂ + d₂) % M := by
       have := congrArg (· % M) hsum
       simpa [Nat.add_mul_mod_self_left] using this
@@ -1408,7 +1422,7 @@ theorem modBinary_properties {a₀ b₀ M : ℕ} {C₀ D₀ : Finset ℕ}
         exact Finset.mem_range.mpr (Nat.mod_lt _ (by omega))
       · rw [Finset.card_image_of_injOn, Finset.card_product, hcard, Finset.card_range]
         rintro ⟨c₁, d₁⟩ h₁ ⟨c₂, d₂⟩ h₂ hfeq
-        simp only [Finset.mem_product] at h₁ h₂
+        simp only [Finset.mem_coe, Finset.mem_product] at h₁ h₂
         obtain ⟨rfl, rfl⟩ := hinj c₁ h₁.1 c₂ h₂.1 d₁ h₁.2 d₂ h₂.2 hfeq
         rfl
     intro r hr
@@ -1424,13 +1438,22 @@ theorem modBinary_properties {a₀ b₀ M : ℕ} {C₀ D₀ : Finset ℕ}
     have hd_lt := hD_lt d hd
     have hcd_le : c + d ≤ n := by omega
     have hdvd : M ∣ (n - (c + d)) := by
-      have h1 : (c + d) % M = n % M := hmod
-      omega
+      have hdivz : (M : ℤ) ∣ ((n - (c + d) : ℕ) : ℤ) := by
+        apply Int.dvd_of_emod_eq_zero
+        rw [Nat.cast_sub hcd_le, Int.sub_emod]
+        have h1 : ((c + d : ℕ) : ℤ) % (M : ℤ) = (n : ℤ) % (M : ℤ) := by exact_mod_cast hmod
+        push_cast at h1 ⊢
+        rw [h1, sub_self, Int.zero_emod]
+      exact Int.natCast_dvd_natCast.mp hdivz
     let q := (n - (c + d)) / M
     obtain ⟨⟨e, f⟩, ⟨he, hf, hef⟩, _⟩ := Ebin_base4_bij q
     refine ⟨0 + c + 2 * M * e, ⟨c, hc, e, he, rfl⟩, 0 + d + M * f, ⟨d, hd, f, hf, rfl⟩, ?_⟩
     have hMq : M * q = n - (c + d) := Nat.mul_div_cancel' hdvd
-    omega
+    calc 0 + c + 2 * M * e + (0 + d + M * f)
+        = (c + d) + M * (2 * e + f) := by ring
+      _ = (c + d) + M * q := by rw [hef]
+      _ = (c + d) + (n - (c + d)) := by rw [hMq]
+      _ = n := by omega
   -- Counting squeeze on A', B' for n ≥ M
   have huniq_A : ∀ c₁ ∈ C₀, ∀ c₂ ∈ C₀, ∀ x₁ x₂ : ℕ,
       c₁ + M * x₁ = c₂ + M * x₂ → c₁ = c₂ ∧ x₁ = x₂ := by
@@ -1441,9 +1464,9 @@ theorem modBinary_properties {a₀ b₀ M : ℕ} {C₀ D₀ : Finset ℕ}
         rw [Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt (by omega)]
       have h2 : (c₂ + M * x₂) % M = c₂ := by
         rw [Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt (by omega)]
-      omega
+      rw [← h1, ← h2, h]
     subst hc_eq
-    exact ⟨rfl, Nat.eq_of_mul_eq_mul_left (by omega) (by omega)⟩
+    exact ⟨rfl, Nat.eq_of_mul_eq_mul_left (by omega) (Nat.add_left_cancel h)⟩
   have huniq_B : ∀ d₁ ∈ D₀, ∀ d₂ ∈ D₀, ∀ y₁ y₂ : ℕ,
       d₁ + M * y₁ = d₂ + M * y₂ → d₁ = d₂ ∧ y₁ = y₂ := by
     intro d₁ hd₁ d₂ hd₂ y₁ y₂ h
@@ -1453,9 +1476,9 @@ theorem modBinary_properties {a₀ b₀ M : ℕ} {C₀ D₀ : Finset ℕ}
         rw [Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt (by omega)]
       have h2 : (d₂ + M * y₂) % M = d₂ := by
         rw [Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt (by omega)]
-      omega
+      rw [← h1, ← h2, h]
     subst hd_eq
-    exact ⟨rfl, Nat.eq_of_mul_eq_mul_left (by omega) (by omega)⟩
+    exact ⟨rfl, Nat.eq_of_mul_eq_mul_left (by omega) (Nat.add_left_cancel h)⟩
   have hcount_A'_le : ∀ n : ℕ, count A' n ≤ C₀.card * count ((2 * ·) '' Ebin) (n / M) := by
     intro n
     classical
@@ -1471,7 +1494,9 @@ theorem modBinary_properties {a₀ b₀ M : ℕ} {C₀ D₀ : Finset ℕ}
       refine ⟨(c, 2 * e), ?_, by ring⟩
       simp only [Finset.mem_product, Finset.mem_filter, Finset.mem_range, Set.mem_image]
       refine ⟨hc, ?_, ⟨e, he, rfl⟩⟩
-      have hle : M * (2 * e) ≤ n := by omega
+      have hle : M * (2 * e) ≤ n := by
+        have h1 : 0 + c + 2 * M * e ≤ n := by omega
+        linarith
       have hq : 2 * e ≤ n / M := (Nat.le_div_iff_mul_le (by omega)).mpr (by linarith)
       omega
     exact le_trans (Finset.card_le_card hsub) Finset.card_image_le
@@ -1492,14 +1517,20 @@ theorem modBinary_properties {a₀ b₀ M : ℕ} {C₀ D₀ : Finset ℕ}
       have h2e : 2 * e ≤ n / M - 1 := by omega
       have hmul : M * (2 * e + 1) ≤ M * (n / M) := Nat.mul_le_mul_left M (by omega)
       have hdiv : M * (n / M) ≤ n := Nat.mul_div_le n M
-      exact ⟨by omega, ⟨c, hct.1, e, he, by ring⟩⟩
+      have hlt : c + M * (2 * e) < n + 1 := by
+        calc c + M * (2 * e) < M + M * (2 * e) := by omega
+          _ = M * (2 * e + 1) := by ring
+          _ ≤ M * (n / M) := hmul
+          _ ≤ n := hdiv
+          _ < n + 1 := Nat.lt_succ_self n
+      exact ⟨hlt, ⟨c, hct.1, e, he, by ring⟩⟩
     calc (C₀ ×ˢ ((Finset.range (n / M - 1 + 1)).filter (· ∈ (2 * ·) '' Ebin))).card
         = ((C₀ ×ˢ ((Finset.range (n / M - 1 + 1)).filter (· ∈ (2 * ·) '' Ebin))).image
             (fun p => p.1 + M * p.2)).card := by
           symm
           apply Finset.card_image_of_injOn
           rintro ⟨c₁, t₁⟩ h₁ ⟨c₂, t₂⟩ h₂ heq
-          simp only [Finset.mem_product] at h₁ h₂
+          simp only [Finset.mem_coe, Finset.mem_product] at h₁ h₂
           obtain ⟨rfl, rfl⟩ := huniq_A c₁ h₁.1 c₂ h₂.1 t₁ t₂ heq
           rfl
       _ ≤ ((Finset.range (n + 1)).filter (· ∈ A')).card := Finset.card_le_card hsub
@@ -1537,14 +1568,20 @@ theorem modBinary_properties {a₀ b₀ M : ℕ} {C₀ D₀ : Finset ℕ}
       have he_le : e ≤ n / M - 1 := by omega
       have hmul : M * (e + 1) ≤ M * (n / M) := Nat.mul_le_mul_left M (by omega)
       have hdiv : M * (n / M) ≤ n := Nat.mul_div_le n M
-      exact ⟨by omega, ⟨d, hde.1, e, hde.2.2, by ring⟩⟩
+      have hlt : d + M * e < n + 1 := by
+        calc d + M * e < M + M * e := by omega
+          _ = M * (e + 1) := by ring
+          _ ≤ M * (n / M) := hmul
+          _ ≤ n := hdiv
+          _ < n + 1 := Nat.lt_succ_self n
+      exact ⟨hlt, ⟨d, hde.1, e, hde.2.2, by ring⟩⟩
     calc (D₀ ×ˢ ((Finset.range (n / M - 1 + 1)).filter (· ∈ Ebin))).card
         = ((D₀ ×ˢ ((Finset.range (n / M - 1 + 1)).filter (· ∈ Ebin))).image
             (fun p => p.1 + M * p.2)).card := by
           symm
           apply Finset.card_image_of_injOn
           rintro ⟨d₁, e₁⟩ h₁ ⟨d₂, e₂⟩ h₂ heq
-          simp only [Finset.mem_product] at h₁ h₂
+          simp only [Finset.mem_coe, Finset.mem_product] at h₁ h₂
           obtain ⟨rfl, rfl⟩ := huniq_B d₁ h₁.1 d₂ h₂.1 e₁ e₂ heq
           rfl
       _ ≤ ((Finset.range (n + 1)).filter (· ∈ B')).card := Finset.card_le_card hsub
@@ -1553,7 +1590,9 @@ theorem modBinary_properties {a₀ b₀ M : ℕ} {C₀ D₀ : Finset ℕ}
     intro k hk
     have h4k : 4 ^ k ≥ 4 := le_trans (by norm_num) (Nat.pow_le_pow_right (by omega) hk)
     set N := M * 4 ^ k - 1
-    have hN_ge : N ≥ M := by nlinarith
+    have hN_ge : N ≥ M := by
+      have h1 : 4 * M ≤ M * 4 ^ k := by rw [mul_comm]; exact Nat.mul_le_mul_left M h4k
+      dsimp [N]; omega
     have hdiv : N / M = 4 ^ k - 1 := by
       have : N = M * (4 ^ k - 1) + (M - 1) := by
         have : M * 4 ^ k = M * (4 ^ k - 1) + M := by
@@ -1561,7 +1600,7 @@ theorem modBinary_properties {a₀ b₀ M : ℕ} {C₀ D₀ : Finset ℕ}
         omega
       rw [this, Nat.mul_add_div (by omega), Nat.div_eq_of_lt (by omega), add_zero]
     have hE_eq : count Ebin (4 ^ k - 1) = 2 ^ k := by
-      have hlt := binToFour_lt_pow_four (v := 2 ^ k - 1) (k := k) (by positivity)
+      have hlt := binToFour_lt_pow_four (v := 2 ^ k - 1) (k := k) (Nat.sub_lt (by positivity) (by omega))
       have h1 : count Ebin (binToFour (2 ^ k - 1)) ≤ count Ebin (4 ^ k - 1) :=
         count_mono Ebin (by omega)
       have h2 : count Ebin (4 ^ k - 1) ≤ count Ebin (binToFour (2 ^ k - 1)) := by
@@ -1582,7 +1621,7 @@ theorem modBinary_properties {a₀ b₀ M : ℕ} {C₀ D₀ : Finset ℕ}
     have hE2_eq : count ((2 * ·) '' Ebin) (4 ^ k - 1) = 2 ^ k := by
       rw [count_twoEbin_eq]
       have hle1 : binToFour (2 ^ k - 1) ≤ (4 ^ k - 1) / 2 := by
-        have := binToFour_le_div_three (v := 2 ^ k - 1) (k := k) (by positivity); omega
+        have := binToFour_le_div_three (v := 2 ^ k - 1) (k := k) (Nat.sub_lt (by positivity) (by omega)); omega
       have h1 := count_mono Ebin hle1
       have h2 := count_mono Ebin (Nat.div_le_self (4 ^ k - 1) 2)
       rw [count_Ebin_binToFour] at h1
@@ -1591,8 +1630,8 @@ theorem modBinary_properties {a₀ b₀ M : ℕ} {C₀ D₀ : Finset ℕ}
       omega
     -- Also 4^k - 1 - 1 = 4^k - 2 still exceeds binToFour(2^k - 1) = (4^k - 1)/3!
     have hE_eq' : count Ebin (4 ^ k - 1 - 1) = 2 ^ k := by
-      have hle1 : binToFour (2 ^ k - 1) ≤ 4 ^ k - 2 := by
-        have := binToFour_le_div_three (v := 2 ^ k - 1) (k := k) (by positivity); omega
+      have hle1 : binToFour (2 ^ k - 1) ≤ 4 ^ k - 1 - 1 := by
+        have := binToFour_le_div_three (v := 2 ^ k - 1) (k := k) (Nat.sub_lt (by positivity) (by omega)); omega
       have h1 := count_mono Ebin hle1
       have h2 := count_mono Ebin (show 4 ^ k - 1 - 1 ≤ 4 ^ k - 1 by omega)
       rw [count_Ebin_binToFour] at h1
@@ -1602,7 +1641,7 @@ theorem modBinary_properties {a₀ b₀ M : ℕ} {C₀ D₀ : Finset ℕ}
     have hE2_eq' : count ((2 * ·) '' Ebin) (4 ^ k - 1 - 1) = 2 ^ k := by
       rw [count_twoEbin_eq]
       have hle1 : binToFour (2 ^ k - 1) ≤ (4 ^ k - 1 - 1) / 2 := by
-        have := binToFour_le_div_three (v := 2 ^ k - 1) (k := k) (by positivity); omega
+        have := binToFour_le_div_three (v := 2 ^ k - 1) (k := k) (Nat.sub_lt (by positivity) (by omega)); omega
       have h1 := count_mono Ebin hle1
       have h2 := count_mono Ebin (show (4 ^ k - 1 - 1) / 2 ≤ 4 ^ k - 1 by omega)
       rw [count_Ebin_binToFour] at h1
@@ -1728,7 +1767,7 @@ theorem modBinary_properties {a₀ b₀ M : ℕ} {C₀ D₀ : Finset ℕ}
     -- Choose Q₁ so that count ((2 * ·) '' Ebin) (Q₁ - 1) ≥ D₀.card and count Ebin (Q₁ - 1) ≥ C₀.card
     have hinfE : ((2 * ·) '' Ebin).Infinite :=
       Set.infinite_of_injective_forall_mem
-        (fun a b h => binToFour_strictMono.injective (by omega : binToFour a = binToFour b))
+        (fun a b h => binToFour_strictMono.injective (by dsimp at h; omega : binToFour a = binToFour b))
         (fun v => ⟨binToFour v, binToFour_mem_Ebin v, rfl⟩)
     have hinfF : Ebin.Infinite :=
       Set.infinite_of_injective_forall_mem binToFour_strictMono.injective binToFour_mem_Ebin
@@ -1768,14 +1807,18 @@ theorem modBinary_properties {a₀ b₀ M : ℕ} {C₀ D₀ : Finset ℕ}
       have hp2 := hu (0, q) ⟨zero_mem_Ebin, hqF, by omega⟩
       have h12 := Prod.mk.inj (hp1.trans hp2.symm)
       omega
+    have hn_ge_M : M ≤ n := by
+      have hQ1 : 2 ≤ Q₁ := le_max_left _ _
+      exact le_trans (Nat.le_mul_of_pos_right M (by omega)) hn
     have hn_lt : n < M * (q + 1) := by
-      have := Nat.lt_div_mul_add (a := n) (b := M) (by omega)
-      nlinarith
+      have h1 := Nat.lt_div_mul_add (a := n) (b := M) (by omega)
+      have h2 : n / M * M + M = M * (q + 1) := by dsimp [q]; ring
+      omega
     have hAB_ge : M * (q + 1) ≤ count A' n * count B' n := by
       by_cases hqA : q ∈ (2 * ·) '' Ebin
       · -- q ∈ 2·Ebin, so q ∉ Ebin; thus B'(n) ≥ D₀.card * F(q - 1) and A'(n) ≥ C₀.card * E(q - 1) + 1
         have hB_ge : D₀.card * count Ebin (q - 1) ≤ count B' n :=
-          hcount_B'_ge n (by nlinarith)
+          hcount_B'_ge n hn_ge_M
         -- A'(n) ≥ C₀.card * E(q - 1) + 1 because 0 + M * q ∈ A' ∩ [0, n] is strictly larger than all c + M * x (x ≤ q - 1)
         have hA_ge : C₀.card * count ((2 * ·) '' Ebin) (q - 1) + 1 ≤ count A' n := by
           classical
@@ -1786,7 +1829,7 @@ theorem modBinary_properties {a₀ b₀ M : ℕ} {C₀ D₀ : Finset ℕ}
           have hS_card : S.card = (C₀ ×ˢ ((Finset.range (q - 1 + 1)).filter (· ∈ (2 * ·) '' Ebin))).card := by
             apply Finset.card_image_of_injOn
             rintro ⟨c₁, t₁⟩ h₁ ⟨c₂, t₂⟩ h₂ heq
-            simp only [Finset.mem_product] at h₁ h₂
+            simp only [Finset.mem_coe, Finset.mem_product] at h₁ h₂
             obtain ⟨rfl, rfl⟩ := huniq_A c₁ h₁.1 c₂ h₂.1 t₁ t₂ heq
             rfl
           have hMq_not : M * q ∉ S := by
@@ -1794,25 +1837,34 @@ theorem modBinary_properties {a₀ b₀ M : ℕ} {C₀ D₀ : Finset ℕ}
             rcases Finset.mem_image.mp hm with ⟨⟨c, t⟩, hct, heq⟩
             simp only [Finset.mem_product, Finset.mem_filter, Finset.mem_range] at hct
             have hc_lt := hC_lt c hct.1
-            have : c + M * t < M * q := by nlinarith
-            omega
+            have ht_le : t + 1 ≤ q := by omega
+            have hlt : c + M * t < M * q := by
+              calc c + M * t < M + M * t := by omega
+                _ = M * (t + 1) := by ring
+                _ ≤ M * q := Nat.mul_le_mul_left M ht_le
+            dsimp at heq; omega
           have hsub : insert (M * q) S ⊆ (Finset.range (n + 1)).filter (· ∈ A') := by
             intro x hx
             rcases Finset.mem_insert.mp hx with rfl | hS
             · simp only [Finset.mem_filter, Finset.mem_range, A', modBinaryA, Set.mem_setOf_eq]
               rcases hqA with ⟨e, he, h2e⟩
               have hMq_le : M * q ≤ n := Nat.mul_div_le n M
-              exact ⟨by omega, ⟨0, h0C, e, he, by omega⟩⟩
+              have h2e' : 2 * e = q := h2e
+              exact ⟨by omega, ⟨0, h0C, e, he, by rw [← h2e']; ring⟩⟩
             · rcases Finset.mem_image.mp hS with ⟨⟨c, t⟩, hct, rfl⟩
               simp only [Finset.mem_product, Finset.mem_filter, Finset.mem_range, Set.mem_image] at hct
               rcases hct.2.2 with ⟨e, he, rfl⟩
               simp only [Finset.mem_filter, Finset.mem_range, A', modBinaryA, Set.mem_setOf_eq]
               have hc_lt := hC_lt c hct.1
               have hMq_le : M * q ≤ n := Nat.mul_div_le n M
-              have : c + M * (2 * e) < M * q := by nlinarith
+              have h2e_le : 2 * e + 1 ≤ q := by omega
+              have hlt : c + M * (2 * e) < M * q := by
+                calc c + M * (2 * e) < M + M * (2 * e) := by omega
+                  _ = M * (2 * e + 1) := by ring
+                  _ ≤ M * q := Nat.mul_le_mul_left M h2e_le
               exact ⟨by omega, ⟨c, hct.1, e, he, by ring⟩⟩
           have hcard_ins := Finset.card_le_card hsub
-          rw [Finset.card_insert_of_not_mem hMq_not, hS_card] at hcard_ins
+          rw [Finset.card_insert_of_notMem hMq_not, hS_card] at hcard_ins
           exact hcard_ins
         calc M * (q + 1)
             = M * q + M := by ring
@@ -1832,7 +1884,7 @@ theorem modBinary_properties {a₀ b₀ M : ℕ} {C₀ D₀ : Finset ℕ}
       · by_cases hqB : q ∈ Ebin
         · -- Symmetric case: q ∈ Ebin
           have hA_ge : C₀.card * count ((2 * ·) '' Ebin) (q - 1) ≤ count A' n :=
-            hcount_A'_ge n (by nlinarith)
+            hcount_A'_ge n hn_ge_M
           have hB_ge : D₀.card * count Ebin (q - 1) + 1 ≤ count B' n := by
             classical
             unfold count
@@ -1842,7 +1894,7 @@ theorem modBinary_properties {a₀ b₀ M : ℕ} {C₀ D₀ : Finset ℕ}
             have hS_card : S.card = (D₀ ×ˢ ((Finset.range (q - 1 + 1)).filter (· ∈ Ebin))).card := by
               apply Finset.card_image_of_injOn
               rintro ⟨d₁, e₁⟩ h₁ ⟨d₂, e₂⟩ h₂ heq
-              simp only [Finset.mem_product] at h₁ h₂
+              simp only [Finset.mem_coe, Finset.mem_product] at h₁ h₂
               obtain ⟨rfl, rfl⟩ := huniq_B d₁ h₁.1 d₂ h₂.1 e₁ e₂ heq
               rfl
             have hMq_not : M * q ∉ S := by
@@ -1850,8 +1902,12 @@ theorem modBinary_properties {a₀ b₀ M : ℕ} {C₀ D₀ : Finset ℕ}
               rcases Finset.mem_image.mp hm with ⟨⟨d, e⟩, hde, heq⟩
               simp only [Finset.mem_product, Finset.mem_filter, Finset.mem_range] at hde
               have hd_lt := hD_lt d hde.1
-              have : d + M * e < M * q := by nlinarith
-              omega
+              have he_le : e + 1 ≤ q := by omega
+              have hlt : d + M * e < M * q := by
+                calc d + M * e < M + M * e := by omega
+                  _ = M * (e + 1) := by ring
+                  _ ≤ M * q := Nat.mul_le_mul_left M he_le
+              dsimp at heq; omega
             have hsub : insert (M * q) S ⊆ (Finset.range (n + 1)).filter (· ∈ B') := by
               intro x hx
               rcases Finset.mem_insert.mp hx with rfl | hS
@@ -1863,10 +1919,14 @@ theorem modBinary_properties {a₀ b₀ M : ℕ} {C₀ D₀ : Finset ℕ}
                 simp only [Finset.mem_filter, Finset.mem_range, B', modBinaryB, Set.mem_setOf_eq]
                 have hd_lt := hD_lt d hde.1
                 have hMq_le : M * q ≤ n := Nat.mul_div_le n M
-                have : d + M * e < M * q := by nlinarith
+                have he_le : e + 1 ≤ q := by omega
+                have hlt : d + M * e < M * q := by
+                  calc d + M * e < M + M * e := by omega
+                    _ = M * (e + 1) := by ring
+                    _ ≤ M * q := Nat.mul_le_mul_left M he_le
                 exact ⟨by omega, ⟨d, hde.1, e, hde.2.2, by ring⟩⟩
             have hcard_ins := Finset.card_le_card hsub
-            rw [Finset.card_insert_of_not_mem hMq_not, hS_card] at hcard_ins
+            rw [Finset.card_insert_of_notMem hMq_not, hS_card] at hcard_ins
             exact hcard_ins
           calc M * (q + 1)
               = M * q + M := by ring
@@ -1885,11 +1945,13 @@ theorem modBinary_properties {a₀ b₀ M : ℕ} {C₀ D₀ : Finset ℕ}
             _ ≤ count A' n * count B' n := Nat.mul_le_mul hA_ge hB_ge
         · -- Neither q ∈ 2·Ebin nor q ∈ Ebin: E(q - 1) = E(q) and F(q - 1) = F(q), so E(q-1)*F(q-1) ≥ q + 1!
           have hE_eq : count ((2 * ·) '' Ebin) (q - 1) = count ((2 * ·) '' Ebin) q := by
+            classical
             have := count_succ ((2 * ·) '' Ebin) (q - 1)
             have hq1 : q - 1 + 1 = q := by omega
             rw [hq1, if_neg hqA, add_zero] at this
             exact this.symm
           have hF_eq : count Ebin (q - 1) = count Ebin q := by
+            classical
             have := count_succ Ebin (q - 1)
             have hq1 : q - 1 + 1 = q := by omega
             rw [hq1, if_neg hqB, add_zero] at this
@@ -1910,8 +1972,8 @@ theorem modBinary_properties {a₀ b₀ M : ℕ} {C₀ D₀ : Finset ℕ}
                 exact ⟨2 * a, ⟨a, ha, rfl⟩, b, hb, hab⟩
             rw [Finset.sum_congr rfl hrep1, Finset.sum_const, Finset.card_range, smul_eq_mul, mul_one] at hrect
             omega
-          have hA_ge := hcount_A'_ge n (by nlinarith)
-          have hB_ge := hcount_B'_ge n (by nlinarith)
+          have hA_ge := hcount_A'_ge n hn_ge_M
+          have hB_ge := hcount_B'_ge n hn_ge_M
           rw [hE_eq] at hA_ge
           rw [hF_eq] at hB_ge
           calc M * (q + 1)
@@ -1944,7 +2006,7 @@ theorem modBinary_properties {a₀ b₀ M : ℕ} {C₀ D₀ : Finset ℕ}
     have hEF_AP : IsAlmostPerfect ((2 * ·) '' Ebin) Ebin := by
       refine ⟨?_, ?_, ⟨0, fun n _ => ?_⟩, ⟨1, fun N => ?_⟩⟩
       · exact Set.infinite_of_injective_forall_mem
-          (fun a b h => binToFour_strictMono.injective (by omega : binToFour a = binToFour b))
+          (fun a b h => binToFour_strictMono.injective (by dsimp at h; omega : binToFour a = binToFour b))
           (fun v => ⟨binToFour v, binToFour_mem_Ebin v, rfl⟩)
       · exact Set.infinite_of_injective_forall_mem binToFour_strictMono.injective binToFour_mem_Ebin
       · rw [rep_pos_iff]
@@ -1954,13 +2016,14 @@ theorem modBinary_properties {a₀ b₀ M : ℕ} {C₀ D₀ : Finset ℕ}
         have h4k : 4 ^ k - 1 ≥ N := by
           have := Nat.lt_pow_self (n := k) (by omega : 1 < 4); omega
         refine ⟨4 ^ k - 1, h4k, ?_⟩
-        have h1 := hexact_Nk k (by omega)
-        -- Use count_Ebin at 4^k - 1 directly
         have hB : count Ebin (4 ^ k - 1) = 2 ^ k := by
-          have hlt := binToFour_lt_pow_four (v := 2 ^ k - 1) (k := k) (by positivity)
+          have hlt := binToFour_lt_pow_four (v := 2 ^ k - 1) (k := k) (Nat.sub_lt (by positivity) (by omega))
           have h1' : count Ebin (binToFour (2 ^ k - 1)) ≤ count Ebin (4 ^ k - 1) := count_mono Ebin (by omega)
           have h2' : count Ebin (4 ^ k - 1) ≤ count Ebin (binToFour (2 ^ k - 1)) := by
-            classical; unfold count; apply Finset.card_le_card; intro e he
+            classical
+            unfold count
+            apply Finset.card_le_card
+            intro e he
             simp only [Finset.mem_filter, Finset.mem_range] at he ⊢
             obtain ⟨v, rfl⟩ := binToFour_surj_Ebin he.2
             have hv : v < 2 ^ k := by
@@ -1973,7 +2036,7 @@ theorem modBinary_properties {a₀ b₀ M : ℕ} {C₀ D₀ : Finset ℕ}
         have hA : count ((2 * ·) '' Ebin) (4 ^ k - 1) = 2 ^ k := by
           rw [count_twoEbin_eq]
           have hle1 : binToFour (2 ^ k - 1) ≤ (4 ^ k - 1) / 2 := by
-            have := binToFour_le_div_three (v := 2 ^ k - 1) (k := k) (by positivity); omega
+            have := binToFour_le_div_three (v := 2 ^ k - 1) (k := k) (Nat.sub_lt (by positivity) (by omega)); omega
           have h1' := count_mono Ebin hle1
           have h2' := count_mono Ebin (Nat.div_le_self (4 ^ k - 1) 2)
           rw [count_Ebin_binToFour] at h1'; rw [hB] at h2'
@@ -1982,7 +2045,8 @@ theorem modBinary_properties {a₀ b₀ M : ℕ} {C₀ D₀ : Finset ℕ}
         rw [hA, hB]
         have hsq : (2 ^ k : ℤ) * (2 ^ k : ℤ) = (4 ^ k : ℤ) := by rw [← mul_pow]; norm_num
         have h4pos : 1 ≤ 4 ^ k := Nat.one_le_pow k 4 (by omega)
-        omega
+        push_cast [Nat.cast_sub h4pos]
+        linarith
     apply le_antisymm
     · -- Upper bound: A'(⌊x⌋) B'(⌊x⌋) / x ≤ E(⌊x/M⌋) F(⌊x/M⌋) / (x/M)
       refine le_of_forall_pos_le_add fun ε hε => ?_
@@ -2038,28 +2102,32 @@ theorem modBinary_properties {a₀ b₀ M : ℕ} {C₀ D₀ : Finset ℕ}
         let z := 2 * binToFour (2 ^ k - 1)
         let n := M * (z + 1)
         have h3 : 3 * binToFour (2 ^ k - 1) + 1 = 4 ^ k := by
-          clear N K hK z n
-          induction k with
-          | zero => simp [binToFour]
-          | succ m ihm =>
-            have h1 : 2 ^ (m + 1) - 1 = 2 * (2 ^ m - 1) + 1 := by
-              have : 1 ≤ 2 ^ m := Nat.one_le_pow m 2 (by omega)
-              rw [pow_succ']; omega
-            rw [h1, binToFour_eq]
-            have hq : (2 * (2 ^ m - 1) + 1) / 2 = 2 ^ m - 1 := by omega
-            have hr : (2 * (2 ^ m - 1) + 1) % 2 = 1 := by omega
-            rw [hq, hr, pow_succ']; omega
+          have h3all : ∀ m, 3 * binToFour (2 ^ m - 1) + 1 = 4 ^ m := by
+            intro m
+            induction m with
+            | zero => simp [binToFour]
+            | succ m ihm =>
+              have h1 : 2 ^ (m + 1) - 1 = 2 * (2 ^ m - 1) + 1 := by
+                have : 1 ≤ 2 ^ m := Nat.one_le_pow m 2 (by omega)
+                rw [pow_succ']; omega
+              rw [h1, binToFour_eq]
+              have hq : (2 * (2 ^ m - 1) + 1) / 2 = 2 ^ m - 1 := by omega
+              have hr : (2 * (2 ^ m - 1) + 1) % 2 = 1 := by omega
+              rw [hq, hr, pow_succ']; omega
+          exact h3all k
         have h4k_ge : 4 ^ k ≥ 4 * k := by
-          clear N K hK h3 z n
-          induction k with
-          | zero => simp
-          | succ m ihm =>
-            rcases m with _ | m
-            · norm_num
-            · rw [pow_succ']
-              have : 4 ^ (m + 1) ≥ 4 := le_trans (by norm_num)
-                (Nat.pow_le_pow_right (by omega) (by omega : 1 ≤ m + 1))
-              omega
+          have h4all : ∀ m, 4 ^ m ≥ 4 * m := by
+            intro m
+            induction m with
+            | zero => simp
+            | succ m ihm =>
+              rcases m with _ | m
+              · norm_num
+              · rw [pow_succ']
+                have : 4 ^ (m + 1) ≥ 4 := le_trans (by norm_num)
+                  (Nat.pow_le_pow_right (by omega) (by omega : 1 ≤ m + 1))
+                omega
+          exact h4all k
         have hk_ge_N : k ≥ N + 2 := le_max_left _ _
         have hk_ge_K : k ≥ K + 2 := le_max_right _ _
         have hn_ge : n ≥ N := by

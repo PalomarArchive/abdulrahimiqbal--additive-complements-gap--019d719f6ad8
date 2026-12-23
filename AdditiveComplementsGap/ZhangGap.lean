@@ -379,7 +379,7 @@ theorem zhang_gap_propagation {A B : Set ℕ} {n₀ : ℕ} (hn₀ : 1 ≤ n₀)
       h (2 * x + n₀ - 1 - n) n hn_lo hn_hi rfl
     intro k
     induction k using Nat.strong_induction_on with
-    | h k ih =>
+    | ind k ih =>
       intro m hm_lo hm_hi hmk
       by_cases hmr : x + n₀ ≤ m
       · exact hD_right m hmr hm_hi
@@ -483,9 +483,9 @@ theorem zhang_relations {A B : Set ℕ} {n₀ : ℕ} (hn₀ : 1 ≤ n₀)
     have htail : ∑ n ∈ Finset.Ico n₀ y, (rep A B n : ℤ) = ((y - n₀ : ℕ) : ℤ) := by
       have h1 : ∀ n ∈ Finset.Ico n₀ y, (rep A B n : ℤ) = 1 :=
         fun n hn => by rw [hr n (Finset.mem_Ico.mp hn).1]; rfl
-      rw [Finset.sum_congr rfl h1, Finset.sum_const, Nat.card_Ico, smul_eq_mul, mul_one]
+      rw [Finset.sum_congr rfl h1, Finset.sum_const, Nat.card_Ico, nsmul_eq_mul, mul_one]
     have hhead : ∑ n ∈ Finset.range n₀, (rep A B n : ℤ) = (n₀ : ℤ) + c := by
-      dsimp [c]; rw [Finset.sum_sub_distrib, Finset.sum_const, Finset.card_range, smul_eq_mul, mul_one]
+      dsimp [c]; rw [Finset.sum_sub_distrib, Finset.sum_const, Finset.card_range, nsmul_eq_mul, mul_one]
       ring
     rw [hhead, htail]; omega
   have hsum_yn : (∑ n ∈ Finset.range (y + n₀), (rep A B n : ℤ)) = (y : ℤ) + n₀ + c := by
@@ -493,7 +493,7 @@ theorem zhang_relations {A B : Set ℕ} {n₀ : ℕ} (hn₀ : 1 ≤ n₀)
     have htail : ∑ n ∈ Finset.Ico y (y + n₀), (rep A B n : ℤ) = (n₀ : ℤ) := by
       have h1 : ∀ n ∈ Finset.Ico y (y + n₀), (rep A B n : ℤ) = 1 :=
         fun n hn => by rw [hr n (by have := (Finset.mem_Ico.mp hn).1; omega)]; rfl
-      rw [Finset.sum_congr rfl h1, Finset.sum_const, Nat.card_Ico, smul_eq_mul, mul_one]
+      rw [Finset.sum_congr rfl h1, Finset.sum_const, Nat.card_Ico, nsmul_eq_mul, mul_one]
       omega
     rw [htail]; ring
   have hrect_lo : ∑ n ∈ Finset.range y, rep A B n ≤ count A x * count B (y - 1) := by
@@ -953,7 +953,8 @@ theorem coarse_endpoint_bounds {A B : Set ℕ} (h : IsAlmostPerfect A B)
     let v := count B N - count B (N / 2)
     have hu_pos : 1 ≤ u := by
       have hlt : count A (N / 2) < count A N := by
-        classical; unfold count
+        classical
+        unfold count
         apply Finset.card_lt_card
         rw [Finset.ssubset_iff_subset_ne]
         refine ⟨fun x hx => ?_, fun heq => ?_⟩
@@ -964,7 +965,8 @@ theorem coarse_endpoint_bounds {A B : Set ℕ} (h : IsAlmostPerfect A B)
       omega
     have hv_pos : 1 ≤ v := by
       have hlt : count B (N / 2) < count B N := by
-        classical; unfold count
+        classical
+        unfold count
         apply Finset.card_lt_card
         rw [Finset.ssubset_iff_subset_ne]
         refine ⟨fun x hx => ?_, fun heq => ?_⟩
