@@ -734,6 +734,7 @@ theorem shift_upperRatio_eq {A B : Set ℕ} (h : IsAlmostPerfect A B) :
       nlinarith
     have hmul' : ((count A (⌊x⌋₊ + a₀) * count B (⌊x⌋₊ + b₀) : ℕ) : ℝ) ≤ κ * ((⌊x⌋₊ : ℝ) + (m : ℝ)) := by
       simpa [Nat.cast_add] using hmul
+    unfold upperRatio at hκ
     nlinarith
   · -- Λ(A, B) ≤ Λ(A', B')
     unfold upperRatio
@@ -926,6 +927,21 @@ lemma binToFour_le_div_three {v k : ℕ} (hv : v < 2 ^ k) :
     rw [pow_succ']
     omega
 
+lemma binToFour_add_pow_two (k u : ℕ) (hu : u < 2 ^ k) :
+    binToFour (2 ^ k + u) = 4 ^ k + binToFour u := by
+  induction k generalizing u with
+  | zero =>
+    have hu0 : u = 0 := by omega
+    subst hu0; simp [binToFour]
+  | succ k ihk =>
+    rw [binToFour_eq (2 ^ (k + 1) + u), binToFour_eq u]
+    have h2 : 2 ^ (k + 1) = 2 * 2 ^ k := by rw [pow_succ']
+    have hq : (2 ^ (k + 1) + u) / 2 = 2 ^ k + u / 2 := by omega
+    have hr : (2 ^ (k + 1) + u) % 2 = u % 2 := by omega
+    have hu' : u / 2 < 2 ^ k := by omega
+    rw [hq, hr, ihk (u / 2) hu', pow_succ']
+    ring
+
 /-- Zhang's elementary digit inequality: `v^2 ≤ 3 * binToFour v`. -/
 lemma sq_le_three_mul_binToFour (v : ℕ) : v ^ 2 ≤ 3 * binToFour v := by
   induction v using Nat.strong_induction_on with
@@ -939,25 +955,10 @@ lemma sq_le_three_mul_binToFour (v : ℕ) : v ^ 2 ≤ 3 * binToFour v := by
       let u := v - 2 ^ k
       have hu : u < 2 ^ k := by rw [pow_succ] at hk2; omega
       have huv : v = 2 ^ k + u := by omega
-      have hbtf : binToFour v = 4 ^ k + binToFour u := by
-        clear ih
-        induction k generalizing v u with
-        | zero =>
-          have hv1 : v = 1 := by omega
-          have hu0 : u = 0 := by omega
-          subst hv1; subst hu0; simp [binToFour]
-        | succ k ihk =>
-          rw [binToFour_eq v, binToFour_eq u]
-          have hq : v / 2 = 2 ^ k + u / 2 := by rw [pow_succ] at huv hu ⊢; omega
-          have hr : v % 2 = u % 2 := by rw [pow_succ] at huv hu ⊢; omega
-          have hu' : u / 2 < 2 ^ k := by rw [pow_succ] at hu; omega
-          have hrec := ihk (v / 2) (u / 2) (by omega) (by rw [pow_succ]; omega) hu' hq
-          rw [hrec, hr, pow_succ']
-          ring
       have hih_u : u ^ 2 ≤ 3 * binToFour u := ih u (by omega)
       have h24 : (2 ^ k) ^ 2 = 4 ^ k := by
         rw [← pow_mul, mul_comm, pow_mul]; norm_num
-      rw [huv, hbtf]
+      rw [huv, binToFour_add_pow_two k u hu]
       have hcross : 2 * 2 ^ k * u ≤ 2 * 4 ^ k := by
         have : 2 ^ k * u ≤ 2 ^ k * 2 ^ k := Nat.mul_le_mul_left _ (le_of_lt hu)
         nlinarith
