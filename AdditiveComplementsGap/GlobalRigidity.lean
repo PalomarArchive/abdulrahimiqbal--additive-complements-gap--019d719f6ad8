@@ -51,13 +51,16 @@ private lemma Ebin_lt_pow_four_iff {e r : ℕ} :
       right
       have hdiv_lt : e / 4 ^ r < 4 := by
         rw [Nat.div_lt_iff_lt_mul h4r_pos]
-        simpa [pow_succ] using hlt
+        rw [pow_succ, mul_comm] at hlt
+        exact hlt
       have hdig : (e / 4 ^ r) % 4 < 2 := he r
       rw [Nat.mod_eq_of_lt hdiv_lt] at hdig
       have hdiv_ge : 1 ≤ e / 4 ^ r := (Nat.le_div_iff_mul_le h4r_pos).mpr (by simpa using h1)
       have hdiv_eq : e / 4 ^ r = 1 := by omega
       have he_lt2 : e < 2 * 4 ^ r := by
-        have := Nat.lt_div_mul_add (a := e) (b := 4 ^ r) h4r_pos
+        have hdm := Nat.div_add_mod e (4 ^ r)
+        have hmod := Nat.mod_lt e h4r_pos
+        rw [hdiv_eq, mul_one] at hdm
         omega
       refine ⟨h1, ?_, by omega⟩
       intro k
@@ -69,7 +72,8 @@ private lemma Ebin_lt_pow_four_iff {e r : ℕ} :
         have hdiv_sub : (e - 4 ^ r) / 4 ^ k + 4 ^ (r - k) = e / 4 ^ k := by
           have hmul : 4 ^ k * 4 ^ (r - k) ≤ e := hpow_split ▸ h1
           have h1' : (e - 4 ^ r) + 4 ^ k * 4 ^ (r - k) = e := by omega
-          rw [← h1', Nat.add_mul_div_left _ _ h4k_pos]
+          conv_rhs => rw [← h1']
+          rw [Nat.add_mul_div_left _ _ h4k_pos]
         have h4_dvd : 4 ∣ 4 ^ (r - k) := by
           have hge1 : 1 ≤ r - k := by omega
           have : 4 ^ (r - k) = 4 * 4 ^ (r - k - 1) := by
@@ -96,7 +100,8 @@ private lemma Ebin_lt_pow_four_iff {e r : ℕ} :
           rw [← pow_add, Nat.add_sub_cancel' (le_of_lt hkr)]
         have hdiv_add : e / 4 ^ k = (e - 4 ^ r) / 4 ^ k + 4 ^ (r - k) := by
           have h1' : (e - 4 ^ r) + 4 ^ k * 4 ^ (r - k) = e := by omega
-          rw [← h1', Nat.add_mul_div_left _ _ h4k_pos]
+          conv_lhs => rw [← h1']
+          rw [Nat.add_mul_div_left _ _ h4k_pos]
         have h4_dvd : 4 ∣ 4 ^ (r - k) := by
           have : 4 ^ (r - k) = 4 * 4 ^ (r - k - 1) := by
             conv_lhs => rw [show r - k = (r - k - 1) + 1 by omega, pow_succ']
@@ -104,13 +109,12 @@ private lemma Ebin_lt_pow_four_iff {e r : ℕ} :
         rcases h4_dvd with ⟨t, ht⟩
         rw [hdiv_add, ht, Nat.add_mul_mod_self_left]
         exact hsub k
-      · push_neg at hkr
+      · push Not at hkr
         rcases eq_or_lt_of_le hkr with rfl | hgt
-        · have hdiv : e / 4 ^ k = 1 := by
-            have h1' : e = (e - 4 ^ k) + 4 ^ k := by omega
-            have h2' : 1 * 4 ^ k ≤ e := by omega
-            have h3' : e < 2 * 4 ^ k := by omega
-            exact Nat.eq_of_le_of_lt_succ ((Nat.le_div_iff_mul_le h4r_pos).mpr (by omega))
+        · have hdiv : e / 4 ^ r = 1 := by
+            have h2' : 1 * 4 ^ r ≤ e := by omega
+            have h3' : e < 2 * 4 ^ r := by omega
+            exact Nat.eq_of_le_of_lt_succ ((Nat.le_div_iff_mul_le h4r_pos).mpr h2')
               ((Nat.div_lt_iff_lt_mul h4r_pos).mpr h3')
           rw [hdiv]; norm_num
         · have h4r_lt : 2 * 4 ^ r ≤ 4 ^ k := by
@@ -409,7 +413,7 @@ theorem rigidity_at_large_level {A B : Set ℕ} (h : IsAlmostPerfect A B)
     have hQ_eq : Q_poly X Y n₀ = Q_poly A B n₀ := by
       rcases hXY with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
       · rfl
-      · exact Q_poly_comm A B n₀
+      · exact Q_poly_comm _ _ n₀
     have hF_rigid : F_poly X Y n₀ N = Polynomial.X ^ y * Q_poly X Y n₀ := by
       rw [hQ_eq] at hpow ⊢
       exact hpoly_rig y (F_poly X Y n₀ N) FK hF_ord hF_y hpow hnorm
@@ -428,7 +432,7 @@ theorem rigidity_at_large_level {A B : Set ℕ} (h : IsAlmostPerfect A B)
           (1 - Polynomial.X) * (E_poly X Y N + Polynomial.X ^ y * P_poly X Y n₀) := by
         have heq := hF_expand.symm.trans hF_rigid
         unfold Q_poly at heq
-        linear_combination -heq
+        linear_combination heq
       calc (1 - Polynomial.X) * (E_poly X Y N + Polynomial.X ^ y * P_poly X Y n₀)
           = Polynomial.X ^ (N + 1) - Polynomial.X ^ y := h1.symm
         _ = Polynomial.X ^ (N + 1) * (1 - Polynomial.X ^ d) := by rw [hy_eq, pow_add]; ring
@@ -494,7 +498,8 @@ theorem rigidity_at_large_level {A B : Set ℕ} (h : IsAlmostPerfect A B)
     have hY_dbl : ∀ b ≤ 2 * N + 1, b ∈ Y ↔ (b ≤ N ∧ b ∈ Y) ∨ (N + 1 ≤ b ∧ b - (N + 1) ∈ Y) := by
       intro b hb
       rw [hN'_eq] at hY_N'
-      rw [hY_N' b hb, hy_eq]
+      conv_lhs => rw [hY_N' b hb]
+      rw [hy_eq]
       constructor
       · rintro (h1 | ⟨hlo, hhi, hbY⟩)
         · exact Or.inl h1
@@ -502,20 +507,24 @@ theorem rigidity_at_large_level {A B : Set ℕ} (h : IsAlmostPerfect A B)
           refine ⟨hlo, ?_⟩
           have hc := congrArg (fun p : ℤ[X] => p.coeff b) hB1_eq
           rw [show B₁ = B1_poly Y (N + 1) (N / 2) by dsimp [B₁]; rw [hy_eq],
-              coeff_B1_poly, if_pos ⟨hlo, hhi, hbY⟩,
-              Polynomial.coeff_X_pow_mul', if_pos hlo, coeff_B_poly] at hc
+              coeff_B1_poly, Polynomial.coeff_X_pow_mul',
+              if_pos hlo, coeff_B_poly] at hc
+          have hlhs : (if N + 1 ≤ b ∧ b ≤ N + 1 + N / 2 ∧ b ∈ Y then (1 : ℤ) else 0) = 1 :=
+            if_pos ⟨hlo, hhi, hbY⟩
+          rw [hlhs] at hc
           split_ifs at hc with hm
           · exact hm.2
           · norm_num at hc
       · rintro (h1 | ⟨hlo, hsub⟩)
         · exact Or.inl h1
         · right
-          -- Since b - (N + 1) ≤ N and b - (N + 1) ∈ Y, b - (N + 1) ≤ maxBelow Y N ≤ N / 2!
-          have hsub_le : b - (N + 1) ≤ N / 2 := le_trans (le_maxBelow hsub (by omega)) hY_half
           have hc := congrArg (fun p : ℤ[X] => p.coeff b) hB1_eq
           rw [show B₁ = B1_poly Y (N + 1) (N / 2) by dsimp [B₁]; rw [hy_eq],
-              coeff_B1_poly, Polynomial.coeff_X_pow_mul', if_pos hlo, coeff_B_poly,
-              if_pos ⟨by omega, hsub⟩] at hc
+              coeff_B1_poly, Polynomial.coeff_X_pow_mul',
+              if_pos hlo, coeff_B_poly] at hc
+          have hrhs : (if b - (N + 1) ≤ N ∧ b - (N + 1) ∈ Y then (1 : ℤ) else 0) = 1 :=
+            if_pos ⟨by omega, hsub⟩
+          rw [hrhs] at hc
           split_ifs at hc with hm
           · exact hm
           · norm_num at hc
@@ -567,6 +576,7 @@ theorem rigidity_at_large_level {A B : Set ℕ} (h : IsAlmostPerfect A B)
 
 /-! ### Step 5b: Global Structural Rigidity (Normalized Case `0 ∈ A ∩ B`) -/
 
+set_option maxHeartbeats 800000 in
 /-- **Global Structural Rigidity for Normalized Pairs (`0 ∈ A ∩ B`):**
 Every normalized almost perfect additive complement pair `(A, B)` with `upperRatio A B < 8/5`
 has `minExcess A B = 1`, `∀ n, rep A B n ≤ 1`, `upperRatio A B = 3/2`, and admits an exact
@@ -652,13 +662,17 @@ theorem global_structural_rigidity_normalized {A B : Set ℕ} (h : IsAlmostPerfe
         -- Step 1 (Type B-double): Nr → Nr' = 2 * Nr + 1 = 2 * 4^r * M - 1
         obtain ⟨hX1, hY1, hΔ1, hX1_half⟩ := (hrigXY Nr hNr_ge hNr_Δ).1 hNr_half
         set Nr' := 2 * Nr + 1
-        have hNr'_eq : Nr' = 2 * 4 ^ r * M - 1 := by dsimp [Nr']; omega
-        have hNr'_1 : Nr' + 1 = 2 * 4 ^ r * M := by omega
+        have hNr'_1 : Nr' + 1 = 2 * 4 ^ r * M := by
+          have h1 : Nr' + 1 = 2 * (Nr + 1) := by dsimp [Nr']; omega
+          rw [h1, hNr1]; ring
+        have hNr'_eq : Nr' = 2 * 4 ^ r * M - 1 := by omega
         -- Step 2 (Type A-double): Nr' → N_{r+1} = 2 * Nr' + 1 = 4^(r+1) * M - 1
         have hNr'_ge : Nstar ≤ Nr' := by dsimp [Nr']; omega
         obtain ⟨hY2, hX2, hΔ2, hY2_half⟩ := (hrigXY Nr' hNr'_ge hΔ1).2 hX1_half
-        have hNsucc_eq : 2 * Nr' + 1 = 4 ^ (r + 1) * M - 1 := by
-          rw [pow_succ]; omega
+        have hNsucc_1 : (2 * Nr' + 1) + 1 = 4 ^ (r + 1) * M := by
+          have h1 : (2 * Nr' + 1) + 1 = 2 * (Nr' + 1) := by omega
+          rw [h1, hNr'_1, pow_succ]; ring
+        have hNsucc_eq : 2 * Nr' + 1 = 4 ^ (r + 1) * M - 1 := by omega
         rw [← hNsucc_eq]
         refine ⟨by omega, hΔ2, hY2_half, ?_, ?_⟩
         · -- Characterize X on [0, 2 * Nr' + 1]
@@ -681,37 +695,54 @@ theorem global_structural_rigidity_normalized {A B : Set ℕ} (h : IsAlmostPerfe
             have hc_lt : c < M := Finset.mem_range.mp (Finset.mem_filter.mp hc).1
             rcases Ebin_lt_pow_four_iff.mp ⟨he, he_lt⟩ with ⟨he', he'_lt⟩ | ⟨hge, hsub_e, hsub_lt⟩
             · left
-              have ha_le : c + 2 * M * e ≤ Nr' := by nlinarith
-              refine ⟨ha_le, ?_⟩
-              -- Wait: check c + 2 * M * e ≤ Nr!
-              -- Wait: if e ∈ Ebin and e < 4^r, then 3 * e < 4^r (since max is (4^r - 1)/3), so 2 * e < 4^r!
+              -- If e ∈ Ebin and e < 4^r, then 3 * e < 4^r, so 2 * e < 4^r, hence c + 2Me ≤ Nr ≤ Nr'
               have h2e_lt : 2 * e < 4 ^ r := by
                 obtain ⟨v, rfl⟩ := binToFour_surj_Ebin he'
                 have hv_lt : v < 2 ^ r := by
-                  by_contra hge'; push_neg at hge'
+                  by_contra hge'; push Not at hge'
                   have := binToFour_strictMono.monotone hge'
                   rw [binToFour_pow_two] at this; omega
                 have h3 := binToFour_le_div_three hv_lt
                 omega
-              have ha_Nr : c + 2 * M * e ≤ Nr := by nlinarith
-              exact (hX1 _ ha_le).mpr ⟨ha_Nr, (hNr_X _ ha_Nr).mpr ⟨c, hc, e, he', he'_lt, rfl⟩⟩
+              have ha_Nr : c + 2 * M * e ≤ Nr := by
+                have h1 : 2 * e + 1 ≤ 4 ^ r := by omega
+                have h2 : M * (2 * e + 1) ≤ M * 4 ^ r := Nat.mul_le_mul_left M h1
+                have h3 : M * 4 ^ r = 4 ^ r * M := Nat.mul_comm M (4 ^ r)
+                have h4 : M * (2 * e + 1) = 2 * M * e + M := by ring
+                omega
+              have ha_le : c + 2 * M * e ≤ Nr' := by dsimp [Nr']; omega
+              exact ⟨ha_le, (hX1 _ ha_le).mpr ⟨ha_Nr, (hNr_X _ ha_Nr).mpr ⟨c, hc, e, he', he'_lt, rfl⟩⟩⟩
             · right
               have hlo : Nr' + 1 ≤ c + 2 * M * e := by
-                rw [hNr'_1]; nlinarith
+                have h1 : 2 * M * 4 ^ r ≤ 2 * M * e := Nat.mul_le_mul_left (2 * M) hge
+                have h2 : Nr' + 1 = 2 * M * 4 ^ r := by rw [hNr'_1]; ring
+                omega
               refine ⟨hlo, ?_⟩
               have hsub_eq : c + 2 * M * e - (Nr' + 1) = c + 2 * M * (e - 4 ^ r) := by
-                rw [hNr'_1] at hlo ⊢; zify [hge, hlo]; ring
+                have h1 : c + 2 * M * (e - 4 ^ r) + (Nr' + 1) = c + 2 * M * e := by
+                  rw [hNr'_1]
+                  have he_split : e - 4 ^ r + 4 ^ r = e := Nat.sub_add_cancel hge
+                  calc c + 2 * M * (e - 4 ^ r) + 2 * 4 ^ r * M
+                      = c + 2 * M * (e - 4 ^ r + 4 ^ r) := by ring
+                    _ = c + 2 * M * e := by rw [he_split]
+                omega
               rw [hsub_eq]
               have h2e_lt : 2 * (e - 4 ^ r) < 4 ^ r := by
                 obtain ⟨v, hv⟩ := binToFour_surj_Ebin hsub_e
                 have hv_lt : v < 2 ^ r := by
-                  by_contra hge'; push_neg at hge'
+                  by_contra hge'; push Not at hge'
                   have := binToFour_strictMono.monotone hge'
-                  rw [binToFour_pow_two] at this; omega
+                  rw [binToFour_pow_two, hv] at this; omega
                 have h3 := binToFour_le_div_three hv_lt
+                rw [hv] at h3; omega
+              have hsub_Nr : c + 2 * M * (e - 4 ^ r) ≤ Nr := by
+                have h1 : 2 * (e - 4 ^ r) + 1 ≤ 4 ^ r := by omega
+                have h2 : M * (2 * (e - 4 ^ r) + 1) ≤ M * 4 ^ r := Nat.mul_le_mul_left M h1
+                have h3 : M * 4 ^ r = 4 ^ r * M := Nat.mul_comm M (4 ^ r)
+                have h4 : M * (2 * (e - 4 ^ r) + 1) = 2 * M * (e - 4 ^ r) + M := by ring
                 omega
-              have hsub_Nr : c + 2 * M * (e - 4 ^ r) ≤ Nr := by nlinarith
-              exact (hX1 _ (by omega)).mpr ⟨hsub_Nr, (hNr_X _ hsub_Nr).mpr ⟨c, hc, e - 4 ^ r, hsub_e, hsub_lt, rfl⟩⟩
+              have hsub_Nr' : c + 2 * M * (e - 4 ^ r) ≤ Nr' := by dsimp [Nr']; omega
+              exact (hX1 _ hsub_Nr').mpr ⟨hsub_Nr, (hNr_X _ hsub_Nr).mpr ⟨c, hc, e - 4 ^ r, hsub_e, hsub_lt, rfl⟩⟩
         · -- Characterize Y on [0, 2 * Nr' + 1]
           intro b hb
           rw [hY2 b hb]
@@ -720,7 +751,7 @@ theorem global_structural_rigidity_normalized {A B : Set ℕ} (h : IsAlmostPerfe
             rcases (hY1 b hb').mp hbY with ⟨hb_le, hbY'⟩ | ⟨hlo, hsubY⟩
             · obtain ⟨d, hd, e, he, he_lt, rfl⟩ := (hNr_Y b hb_le).mp hbY'
               exact ⟨d, hd, e, he, lt_of_lt_of_le he_lt (Nat.pow_le_pow_right (by omega) (Nat.le_succ r)), rfl⟩
-            · have hsub_le : b - (Nr + 1) ≤ Nr := by omega
+            · have hsub_le : b - (Nr + 1) ≤ Nr := by dsimp [Nr'] at hb'; omega
               obtain ⟨d, hd, e, he, he_lt, hsub_eq⟩ := (hNr_Y _ hsub_le).mp hsubY
               refine ⟨d, hd, e + 4 ^ r, ?_, ?_, ?_⟩
               · exact (Ebin_lt_pow_four_iff.mpr (Or.inr ⟨Nat.le_add_left _ _, by simpa using he, by simpa using he_lt⟩)).1
@@ -732,19 +763,43 @@ theorem global_structural_rigidity_normalized {A B : Set ℕ} (h : IsAlmostPerfe
             -- Any e ∈ Ebin with e < 4^(r+1) satisfies e < 2 * 4^r!
             have he_2r : e < 2 * 4 ^ r := by
               rcases Ebin_lt_pow_four_iff.mp ⟨he, he_lt⟩ with ⟨_, h1⟩ | ⟨_, _, h2⟩ <;> omega
-            have hb_Nr' : d + M * e ≤ Nr' := by nlinarith
+            have hb_Nr' : d + M * e ≤ Nr' := by
+              have h1 : e + 1 ≤ 2 * 4 ^ r := by omega
+              have h2 : M * (e + 1) ≤ M * (2 * 4 ^ r) := Nat.mul_le_mul_left M h1
+              have h3 : M * (2 * 4 ^ r) = 2 * 4 ^ r * M := by ring
+              have h4 : M * (e + 1) = M * e + M := by ring
+              omega
             refine ⟨hb_Nr', (hY1 _ hb_Nr').mpr ?_⟩
             rcases Ebin_lt_pow_four_iff.mp ⟨he, he_lt⟩ with ⟨he', he'_lt⟩ | ⟨hge, hsub_e, hsub_lt⟩
             · left
-              have hb_Nr : d + M * e ≤ Nr := by nlinarith
+              have hb_Nr : d + M * e ≤ Nr := by
+                have h1 : e + 1 ≤ 4 ^ r := by omega
+                have h2 : M * (e + 1) ≤ M * 4 ^ r := Nat.mul_le_mul_left M h1
+                have h3 : M * 4 ^ r = 4 ^ r * M := Nat.mul_comm M (4 ^ r)
+                have h4 : M * (e + 1) = M * e + M := by ring
+                omega
               exact ⟨hb_Nr, (hNr_Y _ hb_Nr).mpr ⟨d, hd, e, he', he'_lt, rfl⟩⟩
             · right
-              have hlo : Nr + 1 ≤ d + M * e := by rw [hNr1]; nlinarith
+              have hlo : Nr + 1 ≤ d + M * e := by
+                have h1 : M * 4 ^ r ≤ M * e := Nat.mul_le_mul_left M hge
+                have h2 : Nr + 1 = M * 4 ^ r := by rw [hNr1]; ring
+                omega
               refine ⟨hlo, ?_⟩
               have hsub_eq : d + M * e - (Nr + 1) = d + M * (e - 4 ^ r) := by
-                rw [hNr1] at hlo ⊢; zify [hge, hlo]; ring
+                have h1 : d + M * (e - 4 ^ r) + (Nr + 1) = d + M * e := by
+                  rw [hNr1]
+                  have he_split : e - 4 ^ r + 4 ^ r = e := Nat.sub_add_cancel hge
+                  calc d + M * (e - 4 ^ r) + 4 ^ r * M
+                      = d + M * (e - 4 ^ r + 4 ^ r) := by ring
+                    _ = d + M * e := by rw [he_split]
+                omega
               rw [hsub_eq]
-              have hsub_Nr : d + M * (e - 4 ^ r) ≤ Nr := by nlinarith
+              have hsub_Nr : d + M * (e - 4 ^ r) ≤ Nr := by
+                have h1 : (e - 4 ^ r) + 1 ≤ 4 ^ r := by omega
+                have h2 : M * ((e - 4 ^ r) + 1) ≤ M * 4 ^ r := Nat.mul_le_mul_left M h1
+                have h3 : M * 4 ^ r = 4 ^ r * M := Nat.mul_comm M (4 ^ r)
+                have h4 : M * ((e - 4 ^ r) + 1) = M * (e - 4 ^ r) + M := by ring
+                omega
               exact (hNr_Y _ hsub_Nr).mpr ⟨d, hd, e - 4 ^ r, hsub_e, hsub_lt, rfl⟩
     -- Take union over all r to get X = modBinaryA 0 M C₀ and Y = modBinaryB 0 M D₀!
     have hX_eq : X = modBinaryA 0 M C₀ := by
@@ -760,7 +815,8 @@ theorem global_structural_rigidity_normalized {A B : Set ℕ} (h : IsAlmostPerfe
       · rintro ⟨c, hc, e, he, rfl⟩
         have he_lt : e < 4 ^ (c + 2 * M * e + 1) := by
           have h1 : c + 2 * M * e + 1 < 4 ^ (c + 2 * M * e + 1) := Nat.lt_pow_self (by omega : 1 < 4)
-          nlinarith
+          have h2 : e ≤ 2 * M * e := Nat.le_mul_of_pos_left e (by omega)
+          omega
         exact ⟨c, hc, e, he, he_lt, rfl⟩
     have hY_eq : Y = modBinaryB 0 M D₀ := by
       ext b
@@ -775,7 +831,8 @@ theorem global_structural_rigidity_normalized {A B : Set ℕ} (h : IsAlmostPerfe
       · rintro ⟨d, hd, e, he, rfl⟩
         have he_lt : e < 4 ^ (d + M * e + 1) := by
           have h1 : d + M * e + 1 < 4 ^ (d + M * e + 1) := Nat.lt_pow_self (by omega : 1 < 4)
-          nlinarith
+          have h2 : e ≤ M * e := Nat.le_mul_of_pos_left e hM_pos
+          omega
         exact ⟨d, hd, e, he, he_lt, rfl⟩
     -- Prove IsModFactorization M C₀ D₀ in 12 lines!
     have hfac : IsModFactorization M C₀ D₀ := by
@@ -789,7 +846,10 @@ theorem global_structural_rigidity_normalized {A B : Set ℕ} (h : IsAlmostPerfe
           unfold C₀ count; dsimp [M]; congr 1; ext a; simp
         have hD : D₀.card = count Y N₀ := by
           unfold D₀ count; dsimp [M]; congr 1; ext b; simp
-        rw [hC, hD]; dsimp [M]; omega
+        rw [hC, hD]; dsimp [M]
+        have h1 : ((count X N₀ * count Y N₀ : ℕ) : ℤ) = ((N₀ + 1 : ℕ) : ℤ) := by
+          push_cast; linarith [hΔ0]
+        exact_mod_cast h1
       · intro c₁ hc₁ c₂ hc₂ d₁ hd₁ d₂ hd₂ hmod
         have hc₁_lt : c₁ < M := Finset.mem_range.mp (Finset.mem_filter.mp hc₁).1
         have hc₂_lt : c₂ < M := Finset.mem_range.mp (Finset.mem_filter.mp hc₂).1
@@ -801,11 +861,16 @@ theorem global_structural_rigidity_normalized {A B : Set ℕ} (h : IsAlmostPerfe
         have hd₂Y : d₂ ∈ Y := (Finset.mem_filter.mp hd₂).2
         -- Since c₁ + d₁ < 2M and c₂ + d₂ < 2M with equal mod M, they differ by 0 or ±M!
         have hcases : c₁ + d₁ = c₂ + d₂ ∨ c₁ + d₁ + M = c₂ + d₂ ∨ c₁ + d₁ = c₂ + d₂ + M := by
-          have hq1 : (c₁ + d₁) / M < 2 := (Nat.div_lt_iff_lt_mul hM_pos).mpr (by omega)
-          have hq2 : (c₂ + d₂) / M < 2 := (Nat.div_lt_iff_lt_mul hM_pos).mpr (by omega)
+          have hq1 : (c₁ + d₁) / M = 0 ∨ (c₁ + d₁) / M = 1 := by
+            have : (c₁ + d₁) / M < 2 := (Nat.div_lt_iff_lt_mul hM_pos).mpr (by omega)
+            omega
+          have hq2 : (c₂ + d₂) / M = 0 ∨ (c₂ + d₂) / M = 1 := by
+            have : (c₂ + d₂) / M < 2 := (Nat.div_lt_iff_lt_mul hM_pos).mpr (by omega)
+            omega
           have hd1 := Nat.div_add_mod (c₁ + d₁) M
           have hd2 := Nat.div_add_mod (c₂ + d₂) M
-          omega
+          rcases hq1 with h1 | h1 <;> rcases hq2 with h2 | h2 <;>
+            simp only [h1, h2, mul_zero, mul_one, zero_add] at hd1 hd2 <;> omega
         rcases hcases with heq | hplus | hminus
         · exact (rep_le_one_iff X Y (c₁ + d₁)).mp (hrepXY _) c₁ hc₁X d₁ hd₁Y c₂ hc₂X d₂ hd₂Y rfl heq.symm
         · -- d₁ + M ∈ Y since 1 ∈ Ebin!
