@@ -509,7 +509,7 @@ theorem rigidity_at_large_level {A B : Set ℕ} (h : IsAlmostPerfect A B)
           rw [show B₁ = B1_poly Y (N + 1) (N / 2) by dsimp [B₁]; rw [hy_eq],
               coeff_B1_poly, Polynomial.coeff_X_pow_mul',
               if_pos hlo, coeff_B_poly] at hc
-          split_ifs at hc <;> first | norm_num at hc | tauto
+          split_ifs at hc <;> (try norm_num at hc) <;> tauto
       · rintro (h1 | ⟨hlo, hsub⟩)
         · exact Or.inl h1
         · right
@@ -518,7 +518,7 @@ theorem rigidity_at_large_level {A B : Set ℕ} (h : IsAlmostPerfect A B)
           rw [show B₁ = B1_poly Y (N + 1) (N / 2) by dsimp [B₁]; rw [hy_eq],
               coeff_B1_poly, Polynomial.coeff_X_pow_mul',
               if_pos hlo, coeff_B_poly] at hc
-          split_ifs at hc <;> first | norm_num at hc | tauto
+          split_ifs at hc <;> (try norm_num at hc) <;> tauto
     have hΔ_2N1 : (count X (2 * N + 1) * count Y (2 * N + 1) : ℤ) - (2 * N + 1) = 1 := by
       rw [hN'_eq, hL1, hd0] at hΔ'
       simpa using hΔ'
@@ -834,9 +834,9 @@ theorem global_structural_rigidity_normalized {A B : Set ℕ} (h : IsAlmostPerfe
         fun d hd => Finset.mem_range.mp (Finset.mem_filter.mp hd).1,
         ?_, ?_⟩
       · have hC : C₀.card = count X N₀ := by
-          unfold C₀ count; dsimp [M]; congr 1
+          unfold C₀ count; dsimp [M]
         have hD : D₀.card = count Y N₀ := by
-          unfold D₀ count; dsimp [M]; congr 1
+          unfold D₀ count; dsimp [M]
         rw [hC, hD]; dsimp [M]
         have h1 : ((count X N₀ * count Y N₀ : ℕ) : ℤ) = ((N₀ + 1 : ℕ) : ℤ) := by
           push_cast; linarith [hΔ0]
