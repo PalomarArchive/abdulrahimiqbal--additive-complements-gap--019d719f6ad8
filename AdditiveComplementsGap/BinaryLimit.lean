@@ -13,6 +13,7 @@ public import Mathlib.Topology.MetricSpace.Sequences
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
 public import Mathlib.Analysis.Complex.Trigonometric
+public import Mathlib.Analysis.Calculus.Deriv.Linear
 public import Mathlib.Tactic
 
 /-!
@@ -2339,16 +2340,19 @@ private lemma binary_Gt_one_ne_and_two_or_three_zero {F G : StieltjesFunction �
     linarith
   have hGt23 : fourierM Gt.measure 2 = 0 ∨ fourierM Gt.measure 3 = 0 := by
     by_contra hnot; push Not at hnot
-    have hF1_0 : fourierM Ft.measure 1 = 0 := (mul_eq_zero.mp (hzero_int 1 (by norm_num))).resolve_right hGt1_ne
-    have hF2_0 : fourierM Ft.measure 2 = 0 := (mul_eq_zero.mp (hzero_int 2 (by norm_num))).resolve_right hnot.1
-    have hF3_0 : fourierM Ft.measure 3 = 0 := (mul_eq_zero.mp (hzero_int 3 (by norm_num))).resolve_right hnot.2
+    have hF1_0 : fourierM Ft.measure 1 = 0 :=
+      (mul_eq_zero.mp (by simpa using hzero_int 1 (by norm_num))).resolve_right hGt1_ne
+    have hF2_0 : fourierM Ft.measure 2 = 0 :=
+      (mul_eq_zero.mp (by simpa using hzero_int 2 (by norm_num))).resolve_right hnot.1
+    have hF3_0 : fourierM Ft.measure 3 = 0 :=
+      (mul_eq_zero.mp (by simpa using hzero_int 3 (by norm_num))).resolve_right hnot.2
     have hcos_int : ∀ k : ℕ, k ∈ ({1, 2, 3} : Finset ℕ) → ∫ x, Real.cos (2 * Real.pi * (k : ℝ) * x) ∂Ft.measure = 0 := by
       intro k hk
       have hFk : fourierM Ft.measure (k : ℝ) = 0 := by
         fin_cases hk
-        · exact hF1_0
-        · exact hF2_0
-        · exact hF3_0
+        · simpa using hF1_0
+        · simpa using hF2_0
+        · simpa using hF3_0
       have h := congrArg Complex.re hFk
       unfold fourierM at h
       rw [complex_re_integral (Integrable.of_bound (by fun_prop : Continuous _).aestronglyMeasurable 1
@@ -2531,8 +2535,10 @@ private lemma binary_Gt_two_zero {F G : StieltjesFunction ℝ} {r_ν κ : ℝ}
   rcases hGt23 with h2 | h3
   · exact h2
   · by_contra h2ne
-    have hF1_0 : fourierM Ft.measure 1 = 0 := (mul_eq_zero.mp (hzero_int 1 (by norm_num))).resolve_right hGt1_ne
-    have hF2_0 : fourierM Ft.measure 2 = 0 := (mul_eq_zero.mp (hzero_int 2 (by norm_num))).resolve_right h2ne
+    have hF1_0 : fourierM Ft.measure 1 = 0 :=
+      (mul_eq_zero.mp (by simpa using hzero_int 1 (by norm_num))).resolve_right hGt1_ne
+    have hF2_0 : fourierM Ft.measure 2 = 0 :=
+      (mul_eq_zero.mp (by simpa using hzero_int 2 (by norm_num))).resolve_right h2ne
     have hb_le_sixth : b ≤ 1 / 6 := by
       by_contra hb_gt; push Not at hb_gt
       have ha_lt_third : a < 1 / 3 := by linarith
