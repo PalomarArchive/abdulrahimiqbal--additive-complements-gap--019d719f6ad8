@@ -45,9 +45,15 @@ The repository includes a self-contained [Palomar Registry](https://submit.palom
 - [`comparator.json`](comparator.json): compares all 8 headline theorems with `"definition_names": []` (so `lake comparator` verifies exact kernel equality of every underlying definition body via declaration closure) and standard axioms `["propext", "Quot.sound", "Classical.choice"]` only.
 - [`formalization.yaml`](formalization.yaml) & [`CITATION.cff`](CITATION.cff): Palomar `v0.4` formalization metadata and citation record (Zenodo DOI [`10.5281/zenodo.25578090`](https://zenodo.org/records/25578090)).
 
-## Independent Numerical Verification
+## Standalone Python Numerical Checks
 
-[`scripts/verify_examples.py`](scripts/verify_examples.py) verifies all modular binary lifts, discrete Parseval–AM-GM polynomial bounds, trigonometric splitting barriers, and mixed-radix spectral thresholds ($\frac{3}{2}, \frac{8}{5}, \frac{18}{11}$). (Sharpness constructions at $\frac{8}{5}$ and mixed-radix examples at $\frac{18}{11}$ are verified numerically and are outside the scope of the Lean theorems in `Challenge.lean`.)
+Separately from the Lean 4 kernel verification, [`scripts/verify_examples.py`](scripts/verify_examples.py) runs finite Python numerical checks on:
+- seven specific modular binary lifts ($M \in \{1, 4, 8, 12, 16, 25\}$, including shifted $M = 4$ and absorbed $M = 16$ for $C = \{0, 6\}$) at finite truncation levels (`k_levels` $\in \{3, 4\}$);
+- three specific unit-circle-root polynomials ($1 - z + z^2$, $(1 - z + z^2)(1 + z^2)$, and $(1 - z + z^2)^2$) for the discrete Parseval–AM-GM bound $< 2$;
+- a 10,001-point grid check of the Step 1 trigonometric barrier on $[-3/8, 3/8]$; and
+- finite recurrence evaluations $D_{k+1} = (1 - D_k)/d_k$ for constant radix $2$ (200 steps, approaching $3/2$), constant radix $3$ (200 steps, approaching $8/5$), and periodic radix $3$ every 20 steps (400 steps, approaching $18/11$).
+
+These Python scripts test only those finite inputs; sharpness constructions at or above $8/5$ (such as the constant radix-3 pair and the Section 5.1 radix-3-at-square-indices example) are outside the scope of the Lean theorems in `Challenge.lean`.
 
 ## Author & License
 
