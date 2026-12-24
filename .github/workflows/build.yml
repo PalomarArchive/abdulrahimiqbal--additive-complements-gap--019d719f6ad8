@@ -17,7 +17,7 @@ jobs:
       - name: Fetch Mathlib cache and build
         run: |
           lake exe cache get
-          lake build AdditiveComplementsGap
+          lake build AdditiveComplementsGap Challenge Solution
       - name: Axiom audit
         run: |
           OUT=$(lake env lean CheckAxioms.lean 2>&1)

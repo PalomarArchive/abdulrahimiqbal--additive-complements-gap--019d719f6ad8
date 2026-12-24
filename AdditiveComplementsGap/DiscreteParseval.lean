@@ -1,19 +1,21 @@
-import Mathlib.Algebra.Polynomial.Basic
-import Mathlib.Algebra.Polynomial.Div
-import Mathlib.Algebra.Polynomial.Eval.Defs
-import Mathlib.Algebra.Polynomial.FieldDivision
-import Mathlib.RingTheory.Polynomial.GaussLemma
-import Mathlib.Algebra.Polynomial.Roots
-import Mathlib.Analysis.Complex.Basic
-import Mathlib.Analysis.Complex.Trigonometric
-import Mathlib.Analysis.MeanInequalities
-import Mathlib.Analysis.Calculus.MeanValue
-import Mathlib.Analysis.SpecialFunctions.Pow.Real
-import Mathlib.Analysis.SpecialFunctions.Pow.Deriv
-import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
-import Mathlib.Analysis.Complex.Arg
-import Mathlib.Analysis.Complex.Polynomial.Basic
-import Mathlib.Tactic
+module
+
+public import Mathlib.Algebra.Polynomial.Basic
+public import Mathlib.Algebra.Polynomial.Div
+public import Mathlib.Algebra.Polynomial.Eval.Defs
+public import Mathlib.Algebra.Polynomial.FieldDivision
+public import Mathlib.RingTheory.Polynomial.GaussLemma
+public import Mathlib.Algebra.Polynomial.Roots
+public import Mathlib.Analysis.Complex.Basic
+public import Mathlib.Analysis.Complex.Trigonometric
+public import Mathlib.Analysis.MeanInequalities
+public import Mathlib.Analysis.Calculus.MeanValue
+public import Mathlib.Analysis.SpecialFunctions.Pow.Real
+public import Mathlib.Analysis.SpecialFunctions.Pow.Deriv
+public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
+public import Mathlib.Analysis.Complex.Arg
+public import Mathlib.Analysis.Complex.Polynomial.Basic
+public import Mathlib.Tactic
 
 /-!
 # Pure Polynomial Rigidity via UFD Divisibility and Discrete Parseval–AM-GM
@@ -40,6 +42,8 @@ Proof ingredients:
    + telescoping `t^{1-p}` MVT bound (`telescoping_rpow_sum`):**
    forces `∑_n (H̃.coeff n)^2 < 2`, hence `H̃ = 1`!
 -/
+
+@[expose] public section
 
 open scoped BigOperators
 open Polynomial Complex Real

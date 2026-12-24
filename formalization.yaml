@@ -1,0 +1,221 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "Spectral Gap and Exact Structural Rigidity for Almost Perfect Additive Complements"
+  description: >-
+    Unconditional, sorry-free Lean 4 + Mathlib formalization of the companion preprint
+    (doi:10.5281/zenodo.25578090), resolving Conjecture 1.3 and overcoming the Section 5.1
+    subsequence-loss barrier of van Doorn, Liu, and Tang (arXiv:2610.35027) for infinite
+    almost perfect additive complements A, B in N. The compared Challenge suite establishes:
+    (1) AdditiveComplementsGap.main_theorem (Preprint Theorem 1.2): whenever infinite almost
+    perfect additive complements A, B satisfy upperRatio A B < 8/5, writing a_0 = sInf A,
+    b_0 = sInf B, A' = shiftSet A a_0, and B' = shiftSet B b_0, we have minExcess A' B' = 1,
+    rep A B n <= 1 for every n : N, existence of M >= 1 and a direct-sum modular factorization
+    C_0 (+) D_0 == Z/MZ (IsModFactorization M C_0 D_0) such that up to swapping A and B we have
+    A = modBinaryA a_0 M C_0 and B = modBinaryB b_0 M D_0, and upperRatio A B = 3/2;
+    (2) AdditiveComplementsGap.spectral_gap_theorem (Preprint Corollary 1.3): for every
+    infinite almost perfect pair (A, B), upperRatio A B = 3/2 or 8/5 <= upperRatio A B <= 2;
+    (3) AdditiveComplementsGap.characterization_iff (Preprint Corollary 1.4): exact iff
+    classification of almost perfect additive complements with upperRatio A B < 8/5 as
+    affine-shifted modular binary lifts up to swap;
+    (4) AdditiveComplementsGap.modBinary_properties (Preprint Proposition 2.3),
+    upperRatio_ebin_eq_three_halves (Chen-Fang canonical binary pair sharpness), and
+    upperRatio_le_two (Preprint Lemma 2.1(3));
+    (5) AdditiveComplementsGap.exact_endpoint_asymptotics (Preprint Theorem 3.6, Step 1
+    {2/3, 1/3} endpoint localization at all large minimal-excess levels) and
+    AdditiveComplementsGap.pure_polynomial_rigidity (Preprint Theorem 6.3, Step 4 pure
+    polynomial rigidity in Z[X] via UFD divisibility and shifted discrete Parseval-AM-GM).
+    Sharpness constructions at or above 8/5 (such as the radix-3 perfect pair at 8/5 and the
+    mixed-radix 18/11 example from Section 5.1 of van Doorn-Liu-Tang) are checked numerically
+    in scripts/verify_examples.py and are outside the scope of the Lean theorems in Challenge.lean.
+  authors:
+    - "Abdul Rahim Iqbal"
+  license: "Apache-2.0"
+  responsible_maintainers:
+    - "Abdul Rahim Iqbal"
+
+classification:
+  arxiv: ["math.NT", "math.CO"]
+  msc2020: ["11B13", "11B34", "42A16"]
+
+sources:
+  - title: "Spectral Gap and Exact Structural Rigidity for Almost Perfect Additive Complements"
+    authors:
+      - "Abdul Rahim Iqbal"
+    id: "doi:10.5281/zenodo.25578090"
+    type: "preprint"
+    location: "https://zenodo.org/records/25578090"
+    relationship: "formalizes"
+    note: >-
+      Companion preprint (also included in paper/additive_complements_gap.tex) formalized
+      end-to-end from basic definitions: Theorem 1.2 (main_theorem), Corollary 1.3
+      (spectral_gap_theorem), Corollary 1.4 (characterization_iff), Lemma 2.1(3)
+      (upperRatio_le_two), Section 2 binary model sharpness (upperRatio_ebin_eq_three_halves),
+      Proposition 2.3 (modBinary_properties), Theorem 3.6 (exact_endpoint_asymptotics), and
+      Theorem 6.3 (pure_polynomial_rigidity), along with all intermediate lemmas across the
+      six-module proof development.
+  - title: "On almost perfect additive complements"
+    authors:
+      - "W. van Doorn"
+      - "B. Liu"
+      - "Q. Tang"
+    id: "arXiv:2610.35027"
+    type: "preprint"
+    location: "https://arxiv.org/abs/2610.35027"
+    relationship: "other"
+    note: >-
+      Poses Conjecture 1.3 asserting that every infinite almost perfect additive complement pair
+      satisfies limsup A(x)B(x)/x in {3/2} U [8/5, 2], resolved here by
+      AdditiveComplementsGap.spectral_gap_theorem, and identifies the Section 5.1 subsequence-loss
+      barrier overcome by our exact polynomial doubling and rigidity framework.
+  - title: "A sharp bound for additive complements"
+    authors:
+      - "Z. Zhang"
+    id: "arXiv:2610.29963"
+    type: "preprint"
+    location: "https://arxiv.org/abs/2610.29963"
+    relationship: "background"
+    note: >-
+      Proves limsup A(x)B(x)/x >= 3/2 via discrete convolution and gap propagation; its gap
+      propagation and counting-relation lemmas are formalized in AdditiveComplementsGap/ZhangGap.lean
+      and its elementary upper-bound argument for (2*E_bin, E_bin) is adapted in
+      upperRatio_ebin_eq_three_halves.
+  - title: "Lagrange-like spectrum of perfect additive complements"
+    authors:
+      - "B. Bárány"
+      - "J.-H. Fang"
+      - "C. Sándor"
+    type: "article"
+    location: "Acta Arithmetica 212 (2024), 269-287"
+    relationship: "background"
+    note: >-
+      Establishes the spectral gap (3/2, 8/5) and fine spectrum structure for perfect additive
+      complements.
+  - title: "On additive complements. II"
+    authors:
+      - "Y.-G. Chen"
+      - "J.-H. Fang"
+    type: "article"
+    location: "Proceedings of the American Mathematical Society 139(3) (2011), 881-883"
+    relationship: "background"
+    note: >-
+      Introduces the canonical binary additive complement pair (2*E_bin, E_bin) achieving
+      upperRatio = 3/2.
+
+status:
+  scope: >-
+    Unconditional, sorry-free Lean 4 + Mathlib formalization with standard axioms only,
+    comparing 8 headline theorems in Challenge.lean (main_theorem, spectral_gap_theorem,
+    characterization_iff, modBinary_properties, upperRatio_ebin_eq_three_halves,
+    upperRatio_le_two, exact_endpoint_asymptotics, pure_polynomial_rigidity) with zero
+    definition holes (definition_names: [], so lake comparator verifies exact kernel equality
+    of all 11 underlying definitions — count, rep, IsAlmostPerfect, upperRatio, minExcess,
+    shiftSet, Ebin, IsModFactorization, modBinaryA, modBinaryB, maxBelow — via declaration
+    closure). CheckAxioms.lean additionally audits all 30 internal and headline theorems across
+    the 6 modules. Sharpness constructions at or above 8/5 (Remark 1.5's radix-3 perfect pair
+    achieving 8/5 and the Section 5.1 mixed-radix 18/11 example) are verified numerically in
+    scripts/verify_examples.py and are explicitly outside the scope of the Lean theorems in
+    Challenge.lean.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: ["propext", "Classical.choice", "Quot.sound"]
+
+automation:
+  methods:
+    - method: "agent"
+      models: ["Gemini (Google DeepMind)"]
+      framework: "Antigravity"
+      tool_setup: >-
+        AI-assisted mathematical proof development and Lean 4 formalization under the author's
+        direction: the author directed problem selection, proof architecture, verification
+        criteria, manuscript preparation, and adversarial audits; AI agents assisted with proof
+        discovery, Lean 4 + Mathlib formalization, and independent numerical checks verified
+        end-to-end by the Lean 4 kernel and independent kernels.
+      cost:
+        wall_time: "about two days"
+        spend_usd: "under $1 cloud compute plus subscription"
+        hardware: "local laptop + GitHub Actions cloud build runner"
+      prompting_notes: "n/a"
+  spend_usd: "under $1 cloud compute plus subscription"
+  notes: >-
+    All proofs verified end-to-end by Lean 4.36.0 and Palomar mechanical preflight with zero
+    sorry, zero native_decide, and standard axioms [propext, Classical.choice, Quot.sound] only.
+
+fidelity:
+  divergences: >-
+    Minor formalization equivalences, with exact mathematical fidelity to the companion preprint
+    (doi:10.5281/zenodo.25578090):
+    (1) upperRatio A B is defined directly over real x : R via Filter.limsup
+    (fun x : R => ((count A floor(x) * count B floor(x) : N) : R) / x) atTop on Mathlib's
+    conditionally complete lattice R, matching limsup_{x -> infty} A(x)B(x)/x verbatim (bounded
+    above and cobounded below for every almost perfect pair).
+    (2) IsAlmostPerfect.excess_bdd expresses A(x)B(x) - x not -> infty over integers as
+    exists M : Z, forall N : N, exists n >= N, count A n * count B n - n <= M, which is
+    equivalent to the real-variable condition since A(x)B(x) - x differs from
+    A(floor x)B(floor x) - floor x by at most 1.
+    (3) Shift normalization in main_theorem uses a_0 := sInf A, b_0 := sInf B (equal to min A,
+    min B for nonempty subsets of N) and shiftSet A a_0 = {n | n + a_0 in A}; minExcess A' B' = 1
+    is stated specifically for the shifted pair (A', B') as in Theorem 1.2 and Remark 1.5.
+    (4) exact_endpoint_asymptotics writes the approximation |maxBelow A N / N - 2/3| < eps in
+    cleared-denominator form |(maxBelow A N : R) - (2/3) * N| < eps * N (equivalent for N >= 1,
+    and automatically forcing N >= 1 whenever 0 < eps).
+    (5) Remark 1.5's sharpness witness at 8/5 and the mixed-radix 18/11 example are verified
+    numerically in scripts/verify_examples.py rather than formalized in Challenge.lean.
+
+review:
+  status: "agent-reviewed"
+  reviewers:
+    - "Gemini (Google DeepMind), independent adversarial audit pass"
+  notes: >-
+    Checked end-to-end by Lean 4.36.0 kernel, Comparator, con-ron, and nanoda with zero sorry,
+    zero native_decide, and only [propext, Classical.choice, Quot.sound].
+
+alignment:
+  namespace: "AdditiveComplementsGap"
+  statements:
+    - source: "Companion preprint (doi:10.5281/zenodo.25578090), Theorem 1.2 (Main Theorem: Exact Structural Rigidity Below 8/5)"
+      lean: "AdditiveComplementsGap.main_theorem"
+      module: "Challenge"
+      status: "proved"
+      note: "Proves shifted minExcess A' B' = 1, global rep A B n <= 1, modular binary lift structure up to swap, and upperRatio A B = 3/2 whenever upperRatio A B < 8/5."
+    - source: "Companion preprint (doi:10.5281/zenodo.25578090), Corollary 1.3; van Doorn-Liu-Tang (arXiv:2610.35027), Conjecture 1.3"
+      lean: "AdditiveComplementsGap.spectral_gap_theorem"
+      module: "Challenge"
+      status: "proved"
+      note: "Exact spectral gap: upperRatio A B = 3/2 or 8/5 <= upperRatio A B <= 2 for every infinite almost perfect pair (A, B)."
+    - source: "Companion preprint (doi:10.5281/zenodo.25578090), Corollary 1.4 (Complete Characterization Below 8/5)"
+      lean: "AdditiveComplementsGap.characterization_iff"
+      module: "Challenge"
+      status: "proved"
+      note: "Exact iff characterization of infinite almost perfect additive complements with upperRatio A B < 8/5."
+    - source: "Companion preprint (doi:10.5281/zenodo.25578090), Proposition 2.3 (Properties of Modular Binary Lifts)"
+      lean: "AdditiveComplementsGap.modBinary_properties"
+      module: "Challenge"
+      status: "proved"
+      note: "Converse verification that every affine-shifted modular binary lift is almost perfect with rep <= 1, shifted minExcess = 1, and upperRatio = 3/2."
+    - source: "Companion preprint (doi:10.5281/zenodo.25578090), Section 2; Chen-Fang (2011) canonical binary model sharpness"
+      lean: "AdditiveComplementsGap.upperRatio_ebin_eq_three_halves"
+      module: "Challenge"
+      status: "proved"
+      note: "Exact evaluation upperRatio ((2 * .) '' Ebin) Ebin = 3/2."
+    - source: "Companion preprint (doi:10.5281/zenodo.25578090), Lemma 2.1(3)"
+      lean: "AdditiveComplementsGap.upperRatio_le_two"
+      module: "Challenge"
+      status: "proved"
+      note: "General upper bound upperRatio A B <= 2 for every infinite almost perfect pair."
+    - source: "Companion preprint (doi:10.5281/zenodo.25578090), Theorem 3.6 (Step 1: Exact Endpoint Asymptotics)"
+      lean: "AdditiveComplementsGap.exact_endpoint_asymptotics"
+      module: "Challenge"
+      status: "proved"
+      note: "Exact {2/3, 1/3} endpoint localization at every sufficiently large minimal-excess level N for normalized pairs with upperRatio A B < 8/5."
+    - source: "Companion preprint (doi:10.5281/zenodo.25578090), Theorem 6.3 (Step 4: Pure Polynomial Rigidity)"
+      lean: "AdditiveComplementsGap.pure_polynomial_rigidity"
+      module: "Challenge"
+      status: "proved"
+      note: "Pure polynomial rigidity in Z[X] via UFD divisibility, Gauss's lemma, and shifted discrete Parseval-AM-GM."
+
+acknowledgements: >-
+  Mathlib; W. van Doorn, B. Liu, and Q. Tang (arXiv:2610.35027); Z. Zhang (arXiv:2610.29963);
+  B. Bárány, J.-H. Fang, and C. Sándor (Acta Arith. 212, 2024); and Y.-G. Chen and J.-H. Fang
+  (Proc. Amer. Math. Soc. 139, 2011).

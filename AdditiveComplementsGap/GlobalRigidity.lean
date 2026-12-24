@@ -1,8 +1,10 @@
-import AdditiveComplementsGap.Basic
-import AdditiveComplementsGap.ZhangGap
-import AdditiveComplementsGap.DiscreteParseval
-import AdditiveComplementsGap.PolynomialDoubling
-import AdditiveComplementsGap.BinaryLimit
+module
+
+public import AdditiveComplementsGap.Basic
+public import AdditiveComplementsGap.ZhangGap
+public import AdditiveComplementsGap.DiscreteParseval
+public import AdditiveComplementsGap.PolynomialDoubling
+public import AdditiveComplementsGap.BinaryLimit
 
 /-!
 # Step 5: Global Structural Rigidity, Exact Spectral Gap, and Main Theorem
@@ -29,6 +31,8 @@ Conjecture 1.3 and the Section 5.1 Remark of van Doorn–Liu–Tang (`arXiv:2610
 5. `characterization_iff`: Exact `↔` characterization of almost perfect additive
    complements with `upperRatio A B < 8/5`.
 -/
+
+@[expose] public section
 
 open scoped BigOperators
 open Polynomial Complex Filter Set

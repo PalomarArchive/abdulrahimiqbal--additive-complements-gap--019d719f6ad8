@@ -1,6 +1,6 @@
 name = "AdditiveComplementsGap"
 version = "1.0.0"
-defaultTargets = ["AdditiveComplementsGap"]
+defaultTargets = ["AdditiveComplementsGap", "Challenge", "Solution"]
 
 [[require]]
 name = "mathlib"
@@ -9,3 +9,11 @@ rev = "v4.36.0"
 
 [[lean_lib]]
 name = "AdditiveComplementsGap"
+
+[[lean_lib]]
+name = "Challenge"
+roots = ["Challenge"]
+
+[[lean_lib]]
+name = "Solution"
+roots = ["Solution"]

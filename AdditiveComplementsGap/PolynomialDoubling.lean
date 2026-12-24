@@ -1,10 +1,12 @@
-import AdditiveComplementsGap.ZhangGap
-import Mathlib.Algebra.Polynomial.Basic
-import Mathlib.Algebra.Polynomial.Div
-import Mathlib.Algebra.Polynomial.Eval.Defs
-import Mathlib.Analysis.Complex.Basic
-import Mathlib.Analysis.Complex.Trigonometric
-import Mathlib.Tactic
+module
+
+public import AdditiveComplementsGap.ZhangGap
+public import Mathlib.Algebra.Polynomial.Basic
+public import Mathlib.Algebra.Polynomial.Div
+public import Mathlib.Algebra.Polynomial.Eval.Defs
+public import Mathlib.Analysis.Complex.Basic
+public import Mathlib.Analysis.Complex.Trigonometric
+public import Mathlib.Tactic
 
 /-!
 # Steps 2 & 3: Quantitative Differences, Exact Polynomial Doubling, and `K`-Fold Iteration
@@ -30,6 +32,8 @@ This module formalizes:
    Applying one doubling step gives `L ≥ 2 d + 1 ≥ 1` (hence `B = 2C + 2L + 1 > 0`), and
    `K`-fold iteration yields `F_N^(2^K) = Q^(2^K - 1) F_K` with `‖F_K(e^{iθ})‖ ≤ (2C + 2L + 1) · 2^K`.
 -/
+
+@[expose] public section
 
 open scoped BigOperators
 open Polynomial Complex Filter Set

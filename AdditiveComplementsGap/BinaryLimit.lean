@@ -1,17 +1,19 @@
-import AdditiveComplementsGap.ZhangGap
-import Mathlib.MeasureTheory.Measure.Stieltjes
-import Mathlib.MeasureTheory.Measure.Prod
-import Mathlib.MeasureTheory.Integral.Prod
-import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
-import Mathlib.MeasureTheory.Integral.IntervalIntegral.Periodic
-import Mathlib.MeasureTheory.Integral.Bochner.Basic
-import Mathlib.MeasureTheory.Integral.DominatedConvergence
-import Mathlib.MeasureTheory.Function.Floor
-import Mathlib.Topology.MetricSpace.Sequences
-import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
-import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
-import Mathlib.Analysis.Complex.Trigonometric
-import Mathlib.Tactic
+module
+
+public import AdditiveComplementsGap.ZhangGap
+public import Mathlib.MeasureTheory.Measure.Stieltjes
+public import Mathlib.MeasureTheory.Measure.Prod
+public import Mathlib.MeasureTheory.Integral.Prod
+public import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
+public import Mathlib.MeasureTheory.Integral.IntervalIntegral.Periodic
+public import Mathlib.MeasureTheory.Integral.Bochner.Basic
+public import Mathlib.MeasureTheory.Integral.DominatedConvergence
+public import Mathlib.MeasureTheory.Function.Floor
+public import Mathlib.Topology.MetricSpace.Sequences
+public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
+public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
+public import Mathlib.Analysis.Complex.Trigonometric
+public import Mathlib.Tactic
 
 /-!
 # Step 1: Spectral Rigidity of Weak Limits (`exact_endpoint_asymptotics`)
@@ -40,6 +42,8 @@ derivatives, tempered distributions, and `AddCircle` Fourier spaces:
      `r_{G₁} = 1 - 2 r_ν ∈ (1/4, 3/8)`.
    Iterating `r_{k+1} = 1 - 2 r_k` forces `2^k |r_ν - 1/3| ≤ 1/8` for all `k`, hence `r_ν = 1/3`!
 -/
+
+@[expose] public section
 
 open scoped BigOperators
 open Filter Set MeasureTheory Complex Real

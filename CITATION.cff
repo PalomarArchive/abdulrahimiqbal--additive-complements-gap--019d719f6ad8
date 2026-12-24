@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+title: "Spectral Gap and Exact Structural Rigidity for Almost Perfect Additive Complements"
+message: "If you use this formalization or preprint, please cite it as below."
+type: software
+authors:
+  - family-names: Iqbal
+    given-names: Abdul Rahim
+repository-code: "https://github.com/abdulrahimiqbal/additive-complements-gap"
+doi: "10.5281/zenodo.25578090"
+url: "https://zenodo.org/records/25578090"
+license: Apache-2.0
+version: "1.0.0"
+date-released: "2026-12-23"

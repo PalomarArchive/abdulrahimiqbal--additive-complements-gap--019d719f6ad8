@@ -1,13 +1,15 @@
-import Mathlib.Data.Finset.Card
-import Mathlib.Order.Lattice.Nat
-import Mathlib.Basic.Real.Basic
-import Mathlib.Order.Filter.AtTopBot.Basic
-import Mathlib.Order.LiminfLimsup
-import Mathlib.Topology.Instances.Real.Lemmas
-import Mathlib.Topology.Order.Basic
-import Mathlib.Algebra.BigOperators.Group.Finset.Basic
-import Mathlib.Algebra.Order.Floor.Ring
-import Mathlib.Tactic
+module
+
+public import Mathlib.Data.Finset.Card
+public import Mathlib.Order.Lattice.Nat
+public import Mathlib.Basic.Real.Basic
+public import Mathlib.Order.Filter.AtTopBot.Basic
+public import Mathlib.Order.LiminfLimsup
+public import Mathlib.Topology.Instances.Real.Lemmas
+public import Mathlib.Topology.Order.Basic
+public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
+public import Mathlib.Algebra.Order.Floor.Ring
+public import Mathlib.Tactic
 
 /-!
 # Basic Definitions, Shift Normalization, and Binary Model Sharpness
@@ -28,6 +30,8 @@ This module defines the core objects for almost perfect additive complements
   establishing `upperRatio = 3/2`, `r(n) ≤ 1`, and `minExcess = 1` for every
   modular binary lift.
 -/
+
+@[expose] public section
 
 open scoped BigOperators
 open Filter Set

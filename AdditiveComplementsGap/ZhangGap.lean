@@ -1,4 +1,6 @@
-import AdditiveComplementsGap.Basic
+module
+
+public import AdditiveComplementsGap.Basic
 
 /-!
 # Zhang's Gap Propagation, Quantitative Relations, and Coarse Endpoint Localization
@@ -17,6 +19,8 @@ This module formalizes:
    `b_N / N ∈ (1/4 + δ₀, 3/8 - δ₀)`, `a_N + b_N = N + o(N)`, and
    `minAbove B N < (4 - η) b_N`.
 -/
+
+@[expose] public section
 
 open scoped BigOperators
 open Filter Set

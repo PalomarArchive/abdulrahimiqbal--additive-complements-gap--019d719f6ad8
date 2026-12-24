@@ -1,9 +1,11 @@
 # Spectral Gap and Exact Structural Rigidity for Almost Perfect Additive Complements
 
 [![Lean Build & Axiom Audit](https://github.com/abdulrahimiqbal/additive-complements-gap/actions/workflows/build.yml/badge.svg)](https://github.com/abdulrahimiqbal/additive-complements-gap/actions/workflows/build.yml)
+[![Palomar Mechanical Preflight](https://github.com/abdulrahimiqbal/additive-complements-gap/actions/workflows/palomar-preflight.yml/badge.svg)](https://github.com/abdulrahimiqbal/additive-complements-gap/actions/workflows/palomar-preflight.yml)
 [![Build Paper PDF](https://github.com/abdulrahimiqbal/additive-complements-gap/actions/workflows/paper.yml/badge.svg)](https://github.com/abdulrahimiqbal/additive-complements-gap/actions/workflows/paper.yml)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25578090.svg)](https://doi.org/10.5281/zenodo.25578090)
 
-Machine-verified Lean 4 proof and research manuscript resolving Conjecture 1.3 and the Section 5.1 Remark of van Doorn–Liu–Tang (`arXiv:2610.35027`, October 2026) on almost perfect additive complements.
+Machine-verified Lean 4 proof and companion preprint ([Zenodo DOI `10.5281/zenodo.25578090`](https://zenodo.org/records/25578090)) resolving Conjecture 1.3 and overcoming the Section 5.1 subsequence-loss barrier of van Doorn–Liu–Tang (`arXiv:2610.35027`, October 2026) on almost perfect additive complements.
 
 ## Main Theorem
 
@@ -34,10 +36,19 @@ Built with **Lean 4 (`v4.36.0`)** and **Mathlib (`v4.36.0`)**, audited with **ze
 | [`AdditiveComplementsGap/BinaryLimit.lean`](AdditiveComplementsGap/BinaryLimit.lean) | Helly diagonal extraction, self-contained Fejér uniqueness, pure-measure binary splitting ($r \in \{2, 3\}$), $r_{k+1} = 1 - 2r_k \implies r_\nu = 1/3$ (`Step 1`) |
 | [`AdditiveComplementsGap/GlobalRigidity.lean`](AdditiveComplementsGap/GlobalRigidity.lean) | Alternating doubling rigidity (`Step 5`), `main_theorem`, `spectral_gap_theorem`, `characterization_iff` |
 
+## Palomar Registry Package
+
+The repository includes a self-contained [Palomar Registry](https://submit.palomar-registry.org) verification package:
+
+- [`Challenge.lean`](Challenge.lean): standalone Mathlib-only statement module defining all 11 public definitions and declaring all 8 compared headline theorems (`main_theorem`, `spectral_gap_theorem`, `characterization_iff`, `modBinary_properties`, `upperRatio_ebin_eq_three_halves`, `upperRatio_le_two`, `exact_endpoint_asymptotics`, `pure_polynomial_rigidity`).
+- [`Solution.lean`](Solution.lean): imports `Mathlib` and `AdditiveComplementsGap`, exporting all 11 definitions and 8 theorems with zero `sorry`.
+- [`comparator.json`](comparator.json): compares all 8 headline theorems with `"definition_names": []` (so `lake comparator` verifies exact kernel equality of every underlying definition body via declaration closure) and standard axioms `["propext", "Quot.sound", "Classical.choice"]` only.
+- [`formalization.yaml`](formalization.yaml) & [`CITATION.cff`](CITATION.cff): Palomar `v0.4` formalization metadata and citation record (Zenodo DOI [`10.5281/zenodo.25578090`](https://zenodo.org/records/25578090)).
+
 ## Independent Numerical Verification
 
-[`scripts/verify_examples.py`](scripts/verify_examples.py) verifies all modular binary lifts, discrete Parseval–AM-GM polynomial bounds, trigonometric splitting barriers, and mixed-radix spectral thresholds ($\frac{3}{2}, \frac{8}{5}, \frac{18}{11}$).
+[`scripts/verify_examples.py`](scripts/verify_examples.py) verifies all modular binary lifts, discrete Parseval–AM-GM polynomial bounds, trigonometric splitting barriers, and mixed-radix spectral thresholds ($\frac{3}{2}, \frac{8}{5}, \frac{18}{11}$). (Sharpness constructions at $\frac{8}{5}$ and mixed-radix examples at $\frac{18}{11}$ are verified numerically and are outside the scope of the Lean theorems in `Challenge.lean`.)
 
-## Author
+## Author & License
 
-Abdul Rahim Iqbal (December 23, 2026)
+Abdul Rahim Iqbal (December 2026) — Licensed under [Apache-2.0](LICENSE).

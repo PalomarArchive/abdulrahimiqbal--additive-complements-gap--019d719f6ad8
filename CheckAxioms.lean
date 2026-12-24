@@ -1,4 +1,6 @@
-import AdditiveComplementsGap
+module
+
+public import AdditiveComplementsGap
 
 /-!
 # Axiom Audit for `AdditiveComplementsGap`

@@ -1,0 +1,20 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Solution",
+  "theorem_names": [
+    "AdditiveComplementsGap.main_theorem",
+    "AdditiveComplementsGap.spectral_gap_theorem",
+    "AdditiveComplementsGap.characterization_iff",
+    "AdditiveComplementsGap.modBinary_properties",
+    "AdditiveComplementsGap.upperRatio_ebin_eq_three_halves",
+    "AdditiveComplementsGap.upperRatio_le_two",
+    "AdditiveComplementsGap.exact_endpoint_asymptotics",
+    "AdditiveComplementsGap.pure_polynomial_rigidity"
+  ],
+  "definition_names": [],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ]
+}
